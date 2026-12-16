@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  High-Yield Farming - Fully Offline Edition.
+  OFF-01: the INTERNET permission is intentionally NOT requested, so the app cannot open network connections.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.hyf.farming">
+
+    <!-- MEAS-04 / GIS-01: satellite GPS for field boundary surveys (works without network) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- HW-01: classic Bluetooth serial (SPP) link to Arduino / ESP32 sensor nodes; no network involved -->
+    <!-- targetSdk 28: Android 12+ still grants these legacy permissions to this app, so no maxSdkVersion -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- PKG-03: installs a verified update APK through the system installer (platform signature check) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.sensor.light" android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
+        android:theme="@style/AppTheme">
+
+        <activity android:name=".screens.SplashActivity" android:theme="@style/SplashTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".screens.HomeActivity" android:launchMode="singleTop" />
+        <activity android:name=".screens.ForecastActivity" />
+        <activity android:name=".screens.QuestionActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".screens.DataBrowserActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".screens.ArticleActivity" />
+        <activity android:name=".screens.KnowledgeActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".screens.MaterialsActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".screens.MeasurementActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".screens.ReferencesActivity" />
+        <activity android:name=".screens.MyFarmActivity" />
+        <activity android:name=".screens.CropDiaryActivity" />
+        <activity android:name=".screens.GisMapActivity" />
+        <activity android:name=".screens.SensorsActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".screens.DataExchangeActivity" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".screens.AccountActivity" android:windowSoftInputMode="adjustResize" />
+
+        <!-- Lets the system camera write a full-resolution photo into app-private storage. -->
+        <provider
+            android:name=".ui.Photos$Provider"
+            android:authorities="org.hyf.farming.photos"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

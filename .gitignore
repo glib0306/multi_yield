@@ -1,0 +1,25 @@
+# Gradle / Android build output
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+
+# Signing secrets: never commit private keys (they can issue licenses the app accepts)
+tools/dev-keys/*private*
+*.pk8.b64
+*.jks
+*.keystore
+
+# License QR tool build output (rebuild with tools/licenseqr/build.sh)
+tools/licenseqr/build/
+tools/licenseqr/dist/
+
+# Full-size screenshots; the guide uses the resized copies in img_s/
+docs/userguide/img/
+
+# Generated licenses
+*.hyflicense
+issued_licenses.csv

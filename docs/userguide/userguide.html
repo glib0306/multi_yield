@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>High-Yield Farming — User Guide</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 17mm 20mm 17mm;
+    @bottom-left { content: "High-Yield Farming · User Guide · Version 1.0"; font: 8pt "Segoe UI", sans-serif; color: #6b7a6b; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Segoe UI", sans-serif; color: #6b7a6b; }
+  }
+  @page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+  :root { --g: #1b5e20; --g2: #2e7d32; --g3: #e8f5e9; --gold: #f9a825; --ink: #1f2a1f; --muted: #5f6f5f; }
+  * { box-sizing: border-box; }
+  body { font: 10pt/1.5 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); margin: 0; }
+  h1, h2, h3, h4 { font-family: "Segoe UI Semibold", "Segoe UI", Arial, sans-serif; color: var(--g); line-height: 1.25; }
+  h1 { font-size: 22pt; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 3px solid var(--gold); break-before: page; }
+  h1 .num { color: var(--gold); margin-right: 3mm; }
+  h2 { font-size: 13.5pt; margin: 7mm 0 2mm; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 5mm 0 1.5mm; color: var(--g2); break-after: avoid; }
+  p { margin: 0 0 2.6mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 8.8pt; background: #f1f4f1; padding: 0 1mm; border-radius: 2px; }
+  pre { font: 8.4pt/1.45 Consolas, monospace; background: #f4f7f4; border: 1px solid #d7e3d7; border-left: 3px solid var(--g2);
+        padding: 2.5mm 3mm; white-space: pre-wrap; break-inside: avoid; margin: 0 0 3mm; }
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 4mm; font-size: 9pt; break-inside: auto; }
+  th { background: var(--g); color: #fff; text-align: left; padding: 1.6mm 2.2mm; font-weight: 600; }
+  td { padding: 1.5mm 2.2mm; border-bottom: 1px solid #dfe8df; vertical-align: top; }
+  tr:nth-child(even) td { background: #f7faf7; }
+  tr { break-inside: avoid; }
+  .kbd { display: inline-block; border: 1px solid #b9c9b9; border-bottom-width: 2px; border-radius: 3px; padding: 0 1.4mm; font-size: 8.6pt; background: #fff; white-space: nowrap; }
+  .ui { font-weight: 600; color: var(--g); }
+  .note, .tip, .warn { border-radius: 2.5mm; padding: 2.6mm 3.4mm 2.6mm 11mm; margin: 2mm 0 4mm; position: relative; break-inside: avoid; }
+  .note::before, .tip::before, .warn::before { position: absolute; left: 3.2mm; top: 2.4mm; font-weight: 700; font-size: 11pt; }
+  .note { background: #e8f1fb; border: 1px solid #c4daf2; } .note::before { content: "i"; color: #1565c0; left: 4.6mm; font-family: Georgia, serif; font-style: italic; }
+  .tip { background: var(--g3); border: 1px solid #c5e1c6; } .tip::before { content: "✓"; color: var(--g2); }
+  .warn { background: #fff4e0; border: 1px solid #f5d6a3; } .warn::before { content: "!"; color: #e65100; left: 4.8mm; }
+  .note b:first-child, .tip b:first-child, .warn b:first-child { display: block; margin-bottom: 0.6mm; }
+
+  /* phone screenshots */
+  .shots { display: flex; gap: 6mm; justify-content: center; margin: 3mm 0 5mm; break-inside: avoid; }
+  .shot { width: 50mm; text-align: center; }
+  .shot img { width: 100%; border-radius: 4.5mm; border: 2.2mm solid #1c241c; box-shadow: 0 1.5mm 4mm rgba(0,0,0,.25); display: block; }
+  .shot figcaption { font-size: 8.4pt; color: var(--muted); margin-top: 2mm; line-height: 1.35; }
+  .shot figcaption b { color: var(--ink); }
+  .shots.wide .shot { width: 40mm; }
+  .side { display: flex; gap: 6mm; align-items: flex-start; margin: 2mm 0 4mm; break-inside: avoid; }
+  .side .text { flex: 1; }
+  .side .shot { width: 48mm; flex: none; }
+  figure { margin: 0; }
+  .screen-pc { width: 100%; border: 1px solid #c9d4c9; border-radius: 2mm; box-shadow: 0 1mm 3mm rgba(0,0,0,.15); }
+
+  /* steps */
+  ol.steps { list-style: none; counter-reset: s; padding-left: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding-left: 9mm; margin-bottom: 2mm; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0.2mm; width: 6mm; height: 6mm; border-radius: 50%;
+        background: var(--g2); color: #fff; font-weight: 700; font-size: 8.5pt; text-align: center; line-height: 6mm; }
+
+  /* cover */
+  .cover { page: cover; height: 297mm; position: relative; overflow: hidden; color: #fff;
+           background: linear-gradient(155deg, #0b3d1e 0%, #1b5e20 45%, #558b2f 80%, #9e9d24 100%); }
+  .cover .top { padding: 26mm 20mm 0; }
+  .cover .badge { display: inline-block; border: 1px solid rgba(255,255,255,.55); border-radius: 20mm; padding: 1.2mm 4mm; font-size: 9pt; letter-spacing: .12em; text-transform: uppercase; }
+  .cover .h0 { display: block; font: 700 40pt/1.05 "Segoe UI", sans-serif; margin: 8mm 0 3mm; }
+  .cover .h0 span { color: #ffd54f; }
+  .cover .sub { font-size: 15pt; opacity: .95; }
+  .cover .meta { margin-top: 6mm; font-size: 10pt; opacity: .9; }
+  .cover .phones { position: absolute; top: 150mm; left: 0; right: 0; display: flex; justify-content: center; gap: 8mm; }
+  .cover .phones img { width: 58mm; border-radius: 6mm; border: 2.6mm solid #111; box-shadow: 0 4mm 10mm rgba(0,0,0,.45); }
+  .cover .phones img:nth-child(2) { transform: translateY(-14mm); }
+  .cover .inst { position: absolute; top: 26mm; right: 20mm; text-align: right; font-size: 9pt; opacity: .9; }
+
+  /* contents */
+  .toc { columns: 2; column-gap: 10mm; font-size: 10pt; }
+  .toc a { color: var(--ink); text-decoration: none; }
+  .toc .ch { font-weight: 700; color: var(--g); margin-top: 2.5mm; break-after: avoid; }
+  .toc .ch span { color: var(--gold); display: inline-block; width: 7mm; }
+  .toc .sec { padding-left: 7mm; color: var(--muted); font-size: 9pt; }
+  .lead { font-size: 11pt; color: #314131; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin: 2mm 0 4mm; }
+  .card { border: 1px solid #d6e4d6; border-radius: 2.5mm; padding: 2.8mm 3.4mm; background: #fbfdfb; break-inside: avoid; }
+  .card h4 { margin: 0 0 1mm; font-size: 10pt; color: var(--g2); }
+  .card p { margin: 0; font-size: 9pt; color: #3d4b3d; }
+  .pill { display: inline-block; background: var(--g3); color: var(--g); border-radius: 3mm; padding: 0 2mm; font-size: 8.4pt; font-weight: 600; }
+  .small { font-size: 8.8pt; color: var(--muted); }
+  a { color: var(--g2); }
+</style>
+</head>
+<body>
+
+<!-- ================================================================ COVER -->
+<section class="cover">
+  <div class="top">
+    <div class="badge">User Guide · Offline Edition</div>
+    <div class="h0">High-Yield <span>Farming</span></div>
+    <div class="sub">Intelligent Agricultural Platform for Android</div>
+    <div class="meta">Version 1.0 · December 2026<br>For farmers, extension officers and institute administrators</div>
+  </div>
+  <div class="inst">Agricultural Institute<br>Knowledge · Forecast · Measurement · Farm records</div>
+  <div class="phones">
+    <img src="img_s/knowledge.jpg" alt="">
+    <img src="img_s/home.jpg" alt="">
+    <img src="img_s/forecast.jpg" alt="">
+  </div>
+</section>
+
+<!-- ================================================================ CONTENTS -->
+<section>
+  <h1 style="break-before: page"><span class="num">§</span>Contents</h1>
+  <div class="toc">
+    <div class="ch"><a href="#c1"><span>1</span>Introduction</a></div>
+    <div class="sec">What the app does · Working offline · Who this guide is for · Conventions</div>
+    <div class="ch"><a href="#c2"><span>2</span>Installation and first start</a></div>
+    <div class="sec">Requirements · Installing the APK · Registering · Installation ID</div>
+    <div class="ch"><a href="#c3"><span>3</span>Finding your way</a></div>
+    <div class="sec">Home screen · Highlights carousel · Navigation · Notices · Search</div>
+    <div class="ch"><a href="#c4"><span>4</span>Knowledge and library</a></div>
+    <div class="sec">Knowledge Centre · Data Browser · References · Reading PDFs</div>
+    <div class="ch"><a href="#c5"><span>5</span>Question Service</a></div>
+    <div class="sec">AI Service · Expert Service · Requests by file</div>
+    <div class="ch"><a href="#c6"><span>6</span>Forecasts and advice</a></div>
+    <div class="sec">Weather · Crop growth · Pests and diseases · Irrigation · Bulletins</div>
+    <div class="ch"><a href="#c7"><span>7</span>Measurement</a></div>
+    <div class="sec">Field readings · Phone light sensor · Photo editing · Image methods · Records</div>
+    <div class="ch"><a href="#c8"><span>8</span>My Farm, Crop Diary and maps</a></div>
+    <div class="sec">Fields · Activities · Diary · GIS map · GPS survey · GeoJSON and base maps</div>
+    <div class="ch"><a href="#c9"><span>9</span>Sensor network</a></div>
+    <div class="sec">Sensor map and list · Monitoring · Alerts · Live Bluetooth/USB link</div>
+    <div class="ch"><a href="#c10"><span>10</span>Materials Exchange</a></div>
+    <div class="ch"><a href="#c11"><span>11</span>Data Exchange and backup</a></div>
+    <div class="sec">CSV import · Export · Encrypted backup · Restore points · Packages · Updates</div>
+    <div class="ch"><a href="#c12"><span>12</span>My Account</a></div>
+    <div class="sec">Profile · License · Security · Preferences · Help</div>
+    <div class="ch"><a href="#c13"><span>13</span>For the institute</a></div>
+    <div class="sec">License QR Generator · HyfSigner · Keys and revocation · Updates</div>
+    <div class="ch"><a href="#c14"><span>14</span>Troubleshooting</a></div>
+    <div class="ch"><a href="#c15"><span>A</span>Appendices</a></div>
+    <div class="sec">File types · CSV columns · Sensor line format · Glossary</div>
+  </div>
+</section>
+
+<!-- ================================================================ 1 -->
+<section id="c1">
+  <h1><span class="num">1</span>Introduction</h1>
+  <p class="lead">High-Yield Farming brings the institute's agricultural knowledge, forecasts and record-keeping to an Android phone or tablet. It works completely offline. Everything you enter stays on your device unless you export it yourself.</p>
+
+  <h2>1.1 What the app does</h2>
+  <div class="cards">
+    <div class="card"><h4>Knowledge</h4><p>Crop guides, pest and disease sheets, best practices, a pesticide manual and a library of books and magazines.</p></div>
+    <div class="card"><h4>Questions</h4><p>An offline assistant answers from the local knowledge base and names its sources. For harder cases you can send an encrypted question to the institute's experts.</p></div>
+    <div class="card"><h4>Forecasts</h4><p>Imported weather forecasts, crop-stage estimates, pest risk and irrigation advice based on your own sensor readings.</p></div>
+    <div class="card"><h4>Measurement</h4><p>Field readings, the phone's light sensor, and photo-based colour indices, leaf area, grain count and calibrated length.</p></div>
+    <div class="card"><h4>Farm records</h4><p>Fields, activities, a crop diary, yields and a field map with GPS survey and GeoJSON exchange.</p></div>
+    <div class="card"><h4>Sensors</h4><p>Readings from field sensor nodes, by CSV file or a live Bluetooth / USB link, with local alert rules.</p></div>
+  </div>
+
+  <h2>1.2 Working offline</h2>
+  <p>The app does not request Internet access. It cannot connect to the Internet, and no data is sent anywhere automatically. All exchange with the institute uses <b>files</b>, which you move by USB cable, SD card or a local network share:</p>
+  <ul>
+    <li><b>From the institute to you:</b> signed packages: knowledge updates, forecasts, catalogues, maps, licenses, expert answers and app updates. The app checks each package's digital signature before it changes anything.</li>
+    <li><b>From you to the institute:</b> encrypted expert questions and CSV exports that you choose to share.</li>
+  </ul>
+  <div class="note"><b>Why signatures matter</b>A package that has been altered, or was not issued by the institute, is rejected and nothing changes. You never need to judge whether a file is genuine: the app does it.</div>
+
+  <h2>1.3 Who this guide is for</h2>
+  <p>Chapters 2–12 are for <b>farmers and extension officers</b> who use the app every day. Chapter 13 is for <b>institute administrators</b> who issue licenses, packages and updates. Chapter 14 and the appendices are reference material for everyone.</p>
+
+  <h2>1.4 Conventions</h2>
+  <table>
+    <tr><th style="width:32%">Written as</th><th>Meaning</th></tr>
+    <tr><td><span class="ui">Import license</span></td><td>A button, tab or menu item on the screen.</td></tr>
+    <tr><td>My Account › License</td><td>A path: open <i>My Account</i>, then the <i>License</i> tab.</td></tr>
+    <tr><td><code>.hyflicense</code></td><td>A file name, file type or text you type exactly.</td></tr>
+  </table>
+  <div class="tip"><b>Tip</b>Green boxes like this one give shortcuts and good practice.</div>
+  <div class="warn"><b>Caution</b>Orange boxes warn about steps that can lose data or give misleading results.</div>
+</section>
+
+<!-- ================================================================ 2 -->
+<section id="c2">
+  <h1><span class="num">2</span>Installation and first start</h1>
+  <h2>2.1 Requirements</h2>
+  <table>
+    <tr><th style="width:32%">Item</th><th>Requirement</th></tr>
+    <tr><td>Android version</td><td>Android 8.0 (Oreo) or newer, phone or tablet</td></tr>
+    <tr><td>Storage</td><td>About 10 MB for the app, plus space for your photos, maps and packages</td></tr>
+    <tr><td>Optional hardware</td><td>Camera (image measurement), GPS (field survey), light sensor, Bluetooth or USB-OTG (sensor nodes)</td></tr>
+    <tr><td>Internet</td><td>Not used and not needed</td></tr>
+  </table>
+
+  <h2>2.2 Installing the app</h2>
+  <ol class="steps">
+    <li>Copy <code>HighYieldFarming.apk</code> (the file you received from the institute) to the phone, for example into the <i>Download</i> folder.</li>
+    <li>Open the file with the phone's <i>Files</i> app. If Android asks, allow <i>Install unknown apps</i> for that app. This is needed because the app is not installed from a store.</li>
+    <li>Tap <span class="ui">Install</span>, then <span class="ui">Open</span>. The splash screen appears while the local database is prepared. This takes a few seconds on the first start only.</li>
+  </ol>
+  <div class="note"><b>Updating later</b>Install a newer APK over the old one in the same way. Your data is kept. Signed update manifests (<code>.hyfupdate</code>) let the app check the APK before you install it (section 11.6).</div>
+
+  <h2>2.3 Registering the installation</h2>
+  <div class="side">
+    <div class="text">
+      <p>Most functions work immediately. To ask experts, register products or send purchase requests, register the installation once:</p>
+      <ol class="steps">
+        <li>Open <span class="ui">Account</span> in the bottom bar, tab <span class="ui">Profile</span>.</li>
+        <li>Enter your full name. Optionally add your birth date and your cooperative or farm.</li>
+        <li>Choose your category (farmer, extension officer, …).</li>
+        <li>Choose a password of at least 8 characters, enter it twice and save.</li>
+      </ol>
+      <p>Registration is stored on the device only. The password protects your profile and settings. It is not sent anywhere.</p>
+      <h3>Your installation ID</h3>
+      <p>Each installation has an ID of 16 digits in four groups, for example <code>9618-3892-9666-4060</code>. It appears on the Profile and License tabs. The institute needs this ID to issue you a license (chapter 12).</p>
+    </div>
+    <figure class="shot"><img src="img_s/profile.jpg" alt=""><figcaption><b>Profile</b> · registering the installation</figcaption></figure>
+  </div>
+</section>
+
+<!-- ================================================================ 3 -->
+<section id="c3">
+  <h1><span class="num">3</span>Finding your way</h1>
+  <h2>3.1 The Home screen</h2>
+  <div class="side">
+    <div class="text">
+      <p>The Home screen gives a quick view of your farm and access to every module.</p>
+      <ul>
+        <li><b>Header.</b> <span class="ui">☰</span> opens the menu with all modules. The magnifier searches the knowledge base. The bell shows notices from the institute (a red dot means unread). The gear opens Preferences.</li>
+        <li><b>Greeting and live chips.</b> Below the title you see the date and chips with the latest sensor values (temperature, humidity, soil moisture) and today's forecast. Tap a chip to open the Sensors or Forecast screen.</li>
+        <li><b>Highlights carousel.</b> Large picture cards introduce the main services (see 3.2).</li>
+        <li><b>Summary cards.</b> Counts of knowledge items, crop profiles, mapped fields and the local database size.</li>
+        <li><b>Module tiles</b>, <b>Recently viewed</b> and <b>Field tools</b> (GIS map, sensors, crop diary, data exchange).</li>
+      </ul>
+    </div>
+    <figure class="shot"><img src="img_s/home.jpg" alt=""><figcaption><b>Home</b> · live chips and highlights</figcaption></figure>
+  </div>
+
+  <h2>3.2 Highlights carousel</h2>
+  <p>The carousel moves to the next card every 3 seconds. A small bar under the cards shows the position and fills while a card is displayed. The controls on the card itself let you take over:</p>
+  <table>
+    <tr><th style="width:28%">Control</th><th>What it does</th></tr>
+    <tr><td>‹ and ›</td><td>Previous or next card. Automatic play pauses for a few seconds, then continues.</td></tr>
+    <tr><td>Pause / Play</td><td>Stops automatic play until you press Play again. Use it when you want to read a card calmly.</td></tr>
+    <tr><td>Swipe, or tap a bar</td><td>Jump to another card.</td></tr>
+    <tr><td>Card button</td><td>Opens the related screen, for example <span class="ui">See forecast</span>.</td></tr>
+  </table>
+  <p class="small">Automatic play also stops while the carousel is scrolled out of view, which saves battery.</p>
+
+  <h2>3.3 Bottom navigation</h2>
+  <table>
+    <tr><th style="width:28%">On the Home screen</th><th>On other screens</th></tr>
+    <tr><td>Home · Knowledge · <b>Camera</b> · My Farm · Account · Help</td><td>Home · Forecast · Questions · Data · Materials · Measure · Library</td></tr>
+  </table>
+  <p>The large <b>Camera</b> button opens Image Measurement and starts the camera immediately. <b>Help</b> opens the offline help pages. Most screens have tabs under the title. Tap a tab or swipe the tab strip to see more.</p>
+
+  <h2>3.4 Notices and search</h2>
+  <p>Institute notices arrive inside signed packages. Tap the bell to read them. Opening a screen marks notices as read. The search on the Home header searches titles and full text of all articles. Results are ranked, and each result shows its category and source.</p>
+</section>
+
+<!-- ================================================================ 4 -->
+<section id="c4">
+  <h1><span class="num">4</span>Knowledge and library</h1>
+  <h2>4.1 Knowledge Centre</h2>
+  <div class="side">
+    <div class="text">
+      <p>The Knowledge Centre has five tabs: <span class="ui">Overview</span>, <span class="ui">Crop Guide</span>, <span class="ui">Pest &amp; Disease</span>, <span class="ui">Best Practices</span> and <span class="ui">My Library</span>.</p>
+      <ul>
+        <li>Choose a <b>category</b> (grain crops, vegetables, fruits, soil, irrigation, post-harvest …) to list its articles.</li>
+        <li>Open an article to read it. Use the bookmark button to keep it in <i>My Library</i>.</li>
+        <li>Every article shows its source and date. Articles from imported packages are marked with the publisher's name.</li>
+      </ul>
+      <h3>Data Browser</h3>
+      <p>The Data Browser (bottom bar <span class="ui">Data</span>) lists everything in one place, with tabs for <span class="ui">Articles</span>, the <span class="ui">Pesticide Manual</span>, <span class="ui">Bookmarks</span> and <span class="ui">History</span>. Filter by category or crop, or type in the search field.</p>
+    </div>
+    <figure class="shot"><img src="img_s/knowledge.jpg" alt=""><figcaption><b>Knowledge Centre</b> · categories and search</figcaption></figure>
+  </div>
+  <div class="warn"><b>Pesticides</b>Always follow the product label and local regulations. The Pesticide Manual gives general guidance only. It does not replace advice from an extension officer.</div>
+
+  <h2>4.2 References (Library)</h2>
+  <div class="side">
+    <div class="text">
+      <p>The Library lists textbooks, reference books, magazines and monographs from the institute. Sort by <span class="ui">Newest first</span> or <span class="ui">Most popular</span>. Tap a title for details: authors, publisher, year, pages and price or license terms.</p>
+      <p>When the full text was delivered in a <code>.hyfbook</code> package, the details show a <span class="ui">Read</span> button. PDF books open in the built-in reader with <span class="ui">Previous</span> and <span class="ui">Next</span> page buttons. Text books open as scrolling text. No other app is needed.</p>
+    </div>
+    <figure class="shot"><img src="img_s/library.jpg" alt=""><figcaption><b>References</b> · textbooks and magazines</figcaption></figure>
+  </div>
+</section>
+
+<!-- ================================================================ 5 -->
+<section id="c5">
+  <h1><span class="num">5</span>Question Service</h1>
+  <h2>5.1 AI Service</h2>
+  <div class="side">
+    <div class="text">
+      <p>Type a question in your own words, for example <i>"yellow leaves on rice after heavy rain"</i>. You can also pick a topic chip. The assistant searches the local knowledge base and answers in a few sentences, followed by the <b>sources</b> it used. Tap a source to open the full article.</p>
+      <ul>
+        <li>If the knowledge base does not contain enough evidence, the assistant says so instead of guessing, and suggests asking an expert.</li>
+        <li>Follow-up questions use the previous question as context.</li>
+        <li>You can attach a crop photo. The app measures the share of green, yellowish and brown tissue as an <i>experimental</i> screen and adds it to the answer. It does not diagnose a disease from the photo.</li>
+      </ul>
+      <p>The line under the greeting shows your device memory and any AI model packages installed (<code>.hyfai</code>).</p>
+    </div>
+    <figure class="shot"><img src="img_s/question.jpg" alt=""><figcaption><b>AI Service</b> · answers with sources</figcaption></figure>
+  </div>
+
+  <h2>5.2 Expert Service</h2>
+  <div class="side">
+    <div class="text">
+      <p>For problems that need a specialist, send an <b>expert request</b>. This requires registration (2.3) and a license that includes the Question Service.</p>
+      <ol class="steps">
+        <li>Open Questions › <span class="ui">Expert Service</span> and tap <span class="ui">New expert request</span>.</li>
+        <li>Describe the problem, the crop, the field and what you have already tried. Add photos if they help.</li>
+        <li>Choose the priority: <span class="pill">1 h</span> <span class="pill">4 h</span> <span class="pill">24 h</span>. Faster answers cost more credit. Your balance is shown under the buttons.</li>
+        <li>Tap <span class="ui">Export</span>. The app creates an encrypted <code>.hyfquery</code> file that only the institute can open. Deliver it by USB, SD card or local network.</li>
+        <li>When the answer file (<code>.hyfanswer</code>) comes back, choose <span class="ui">Import answer</span>. The answer appears under <span class="ui">My Questions</span>.</li>
+      </ol>
+      <p class="small">The priority times count from when the institute receives your file, and they are targets, not guarantees.</p>
+    </div>
+    <figure class="shot"><img src="img_s/expert.jpg" alt=""><figcaption><b>Expert Service</b> · file-based consultation</figcaption></figure>
+  </div>
+</section>
+
+<!-- ================================================================ 6 -->
+<section id="c6">
+  <h1><span class="num">6</span>Forecasts and advice</h1>
+  <p>The Forecast screen has four tabs. Each result names the model or source behind it and how complete the input data is, so you can judge how far to trust it.</p>
+  <div class="shots wide">
+    <figure class="shot"><img src="img_s/forecast.jpg" alt=""><figcaption><b>Weather</b> · current conditions and 7-day forecast</figcaption></figure>
+    <figure class="shot"><img src="img_s/forecast_crop.jpg" alt=""><figcaption><b>Crop growth</b> · estimated stage per field</figcaption></figure>
+    <figure class="shot"><img src="img_s/pest.jpg" alt=""><figcaption><b>Pests</b> · risk from recent weather</figcaption></figure>
+  </div>
+  <table>
+    <tr><th style="width:22%">Tab</th><th style="width:40%">What you see</th><th>Based on</th></tr>
+    <tr><td>Weather Forecast</td><td>Current temperature, humidity and wind for the selected field. Daily forecast with rain.</td><td>Latest reading of your field sensor. Forecast days from the institute's signed forecast package.</td></tr>
+    <tr><td>Crop Growth Forecast</td><td>Estimated growth stage, days since planting, next stage and expected harvest.</td><td><i>HYF-Stage 0.1</i>: crop calendar from the planting date. Stages are estimates, ±7 days.</td></tr>
+    <tr><td>Pest Forecast</td><td>Risk level (low / moderate / high) for the main pests and diseases of the crop, with the reason.</td><td><i>HYF-PestRisk 0.1</i>: weather rules, for example hours of high humidity in a temperature window, taken from your sensor data.</td></tr>
+    <tr><td>Bulletins</td><td>Advisory bulletins issued by the institute.</td><td>Signed forecast packages.</td></tr>
+  </table>
+
+  <h2>6.1 Irrigation advice</h2>
+  <p>On the crop growth tab, the <span class="ui">💧 Irrigation</span> recommendation estimates the field's water need with the FAO-56 method (<i>HYF-Irrigation 0.1</i>):</p>
+  <ul>
+    <li>Reference evapotranspiration (ET0) from the last 7 days of daily maximum, minimum and mean temperature (Hargreaves formula), multiplied by the crop coefficient (Kc) for the current stage.</li>
+    <li>Rain measured by your sensor, plus 80 % of the rain forecast for the next 3 days, is subtracted.</li>
+    <li>If a soil-moisture sensor is present, very wet or very dry soil corrects the result.</li>
+  </ul>
+  <p>The advice is <b>None</b>, <b>Low</b>, <b>Moderate</b> or <b>High</b>, with the water deficit in mm. The app also shows how many of the last 7 days had data and the uncertainty. With fewer than 4 days of data, treat the advice as indicative only. The method also needs the field's latitude. If the field has no map coordinates, the app assumes a default and says so. Map your fields (chapter 8) for better results.</p>
+</section>
+
+<!-- ================================================================ 7 -->
+<section id="c7">
+  <h1><span class="num">7</span>Measurement</h1>
+  <h2>7.1 Field measurement</h2>
+  <div class="side">
+    <div class="text">
+      <p>Choose a sensor or field at the top (S-01 · Field-01 …). The cards show the latest stored values: temperature, humidity, light intensity, CO₂, soil moisture, soil pH, soil EC and wind speed, with the time of the reading and its source.</p>
+      <p>Use <span class="ui">Take measurement</span> to record a value you measured with a handheld instrument. Enter the type, value, unit and method. Manual values are stored with the field and appear in <span class="ui">Records</span>.</p>
+      <h3>Light intensity from the phone</h3>
+      <p>If the phone has an ambient light sensor, a live reading in lux appears in the <span class="ui">Light intensity · phone sensor</span> card. Hold the phone level, sensor facing the sky (it sits near the front camera), unshaded. Then tap <span class="ui">Save</span>.</p>
+      <div class="warn"><b>Accuracy</b>Phone light sensors are not calibrated. Expect about ±20 % error. Many saturate in full sun, and the card shows the sensor's maximum. Use the readings for comparisons, not as certified values.</div>
+    </div>
+    <figure class="shot"><img src="img_s/measure_light.jpg" alt=""><figcaption><b>Field Measurement</b> · phone light sensor</figcaption></figure>
+  </div>
+
+  <h2>7.2 Taking and editing a photo</h2>
+  <p>On <span class="ui">Image Measurement</span>, tap <span class="ui">Capture</span> to use the camera, or <span class="ui">Choose image</span> to pick a photo. Every photo first opens the <b>Check photo</b> step:</p>
+  <table>
+    <tr><th style="width:24%">Button</th><th>Use</th></tr>
+    <tr><td>↻ Rotate</td><td>Turns the photo 90° clockwise. Repeat as needed.</td></tr>
+    <tr><td>✂ Crop</td><td>Drag a box over the part to keep, then tap Crop. Crop away soil, sky or other plants before measuring.</td></tr>
+    <tr><td>Reset</td><td>Returns to the original photo.</td></tr>
+    <tr><td>Use photo / Cancel</td><td>Confirms the edited photo, or discards it. Photos stay in the app's private storage. Your gallery is never changed.</td></tr>
+  </table>
+
+  <h2>7.3 Image methods</h2>
+  <div class="side">
+    <div class="text">
+      <p>After choosing the photo, select a method. Drag a box over the region to analyse (no box = whole photo), then tap <span class="ui">Analyse</span>.</p>
+      <table>
+        <tr><th style="width:30%">Method</th><th>Result</th></tr>
+        <tr><td>Colour indices</td><td>Green cover %, greenness (ExG), DGCI and the share of yellowish and brown tissue.</td></tr>
+        <tr><td>Leaf area</td><td>Leaf area in cm². Enter the real width of the selected area in cm.</td></tr>
+        <tr><td>Grain count</td><td>Number of grains on a plain contrasting background.</td></tr>
+        <tr><td>Length / height</td><td>Width and height of an object in cm, from a reference of known length (below).</td></tr>
+      </table>
+      <p class="small">Image results are experimental. Light, camera and background change them. The app labels them as experimental and does not use them for nitrogen advice.</p>
+    </div>
+    <figure class="shot"><img src="img_s/image.jpg" alt=""><figcaption><b>Image Measurement</b> · measurement studio</figcaption></figure>
+  </div>
+
+  <h3>Measuring length or plant height (calibrated)</h3>
+  <ol class="steps">
+    <li>Place a ruler, card or stick of known length <b>next to the object, at the same distance from the camera</b>. Photograph straight on.</li>
+    <li>Select <span class="ui">Length / height</span>. Drag a box along the reference object and enter its real length in cm.</li>
+    <li>Tap <span class="ui">Set selection as reference</span>. An orange box marks the reference and the scale appears in px/cm.</li>
+    <li>Drag a box around the plant or object and tap <span class="ui">Analyse</span>. Height and width appear in cm with their uncertainty.</li>
+  </ol>
+  <p>The app refuses a calibration if no reference is set, if the length is not between 0 and 500 cm, or if the reference is shorter than 30 pixels in the photo. It warns when the object is more than 8 times longer than the reference.</p>
+
+  <h2>7.4 Records</h2>
+  <p>Saved measurements are listed under <span class="ui">Records</span> with type, value, unit, method, field and date. Long-press a record to delete it. <span class="ui">Export CSV</span> writes all records to a file that opens in Excel.</p>
+</section>
+
+<!-- ================================================================ 8 -->
+<section id="c8">
+  <h1><span class="num">8</span>My Farm, Crop Diary and maps</h1>
+  <h2>8.1 My Farm</h2>
+  <div class="shots">
+    <figure class="shot"><img src="img_s/farm.jpg" alt=""><figcaption><b>My Farm</b> · overview</figcaption></figure>
+    <figure class="shot"><img src="img_s/fields.jpg" alt=""><figcaption><b>Fields</b> · plots, crops and stages</figcaption></figure>
+  </div>
+  <ul>
+    <li><span class="ui">Overview</span>: farm name and location, total area, number of fields and the next tasks.</li>
+    <li><span class="ui">Fields</span>: each plot with area, crop, variety, stage and status. Tap a row to edit it, or <span class="ui">Add Field</span>. Stages are estimated from the planting date unless you set them yourself.</li>
+    <li><span class="ui">Activities</span>: planned and completed work (sowing, fertilising, spraying, irrigation, harvest). Tick an activity when it is done.</li>
+    <li><span class="ui">Yield &amp; Reports</span>: harvested quantities per field and season, compared with earlier seasons.</li>
+  </ul>
+
+  <h2>8.2 Crop Diary</h2>
+  <div class="side">
+    <div class="text">
+      <p>The Crop Diary follows one field through the season. <span class="ui">Overview</span> shows the crop, variety, planting and expected harvest dates, and a bar with the estimated growth stage. Reference photos show what each stage looks like.</p>
+      <p>Add <span class="ui">Diary entries</span> (observations, problems, treatments, with photos) and <span class="ui">Growth records</span> (plant height, tillers or leaves, counts). Growth records are drawn as a chart over time.</p>
+    </div>
+    <figure class="shot"><img src="img_s/diary.jpg" alt=""><figcaption><b>Crop Diary</b> · season overview</figcaption></figure>
+  </div>
+
+  <h2>8.3 GIS map</h2>
+  <div class="shots">
+    <figure class="shot"><img src="img_s/gis.jpg" alt=""><figcaption><b>Map</b> · fields and sensors</figcaption></figure>
+    <figure class="shot"><img src="img_s/layers.jpg" alt=""><figcaption><b>Layers</b> · show or hide map content</figcaption></figure>
+  </div>
+  <p>The <span class="ui">Map</span> tab draws your fields, sensors and observation points. Tap a field to see its details. In <span class="ui">Layers</span> you turn fields and labels, terrain, water, roads, sensors and offline base maps on or off.</p>
+
+  <h3>Surveying a field with GPS</h3>
+  <ol class="steps">
+    <li>Open <span class="ui">GPS Survey</span> and allow location access when Android asks. The app uses GPS only, never the Internet.</li>
+    <li>Stand at a corner of the field and tap <span class="ui">Add point</span>. Walk the boundary and add a point at every corner. Wait until the accuracy shown is good (a few metres).</li>
+    <li>Tap <span class="ui">Save field</span>, choose the field and confirm. The app calculates the area and stores the boundary with real coordinates.</li>
+  </ol>
+  <p>A single point can be saved as an <b>observation</b> (for example a pest outbreak). The app finds the field it lies in.</p>
+
+  <h3>GeoJSON and base maps</h3>
+  <ul>
+    <li><span class="ui">📥 GeoJSON</span> imports field boundaries (Polygon or MultiPolygon, WGS 84) from GIS software such as QGIS. Properties <code>id</code>, <code>name</code>, <code>crop</code> and <code>variety</code> are used. If a field was changed on the phone and in the file, the import shows a conflict instead of overwriting.</li>
+    <li><span class="ui">📤 GeoJSON</span> exports all mapped fields for use in GIS software.</li>
+    <li><span class="ui">🖼 Base map</span> places a photo or scanned map under the fields. Choose the image, then enter its north, south, east and west edges in decimal degrees. Base maps and map tiles can also arrive in <code>.hyfmap</code> packages.</li>
+  </ul>
+</section>
+
+<!-- ================================================================ 9 -->
+<section id="c9">
+  <h1><span class="num">9</span>Sensor network</h1>
+  <div class="shots wide">
+    <figure class="shot"><img src="img_s/sensors.jpg" alt=""><figcaption><b>Sensor Map</b> · status at a glance</figcaption></figure>
+    <figure class="shot"><img src="img_s/monitor.jpg" alt=""><figcaption><b>Data Monitor</b> · 24-hour trends</figcaption></figure>
+    <figure class="shot"><img src="img_s/alerts.jpg" alt=""><figcaption><b>Alerts &amp; Rules</b> · local thresholds</figcaption></figure>
+  </div>
+  <p>The summary cards count sensors, how many reported in the last 2 hours (<i>online</i>), how many did not (<i>offline</i>), and the data coverage of the last 7 days.</p>
+  <ul>
+    <li><span class="ui">Sensor Map</span>: pins with the latest values. Red pins have not reported for more than 2 hours.</li>
+    <li><span class="ui">Sensor List</span>: each node with location, battery, last report and calibration note. Tap one to see its data.</li>
+    <li><span class="ui">Data Monitor</span>: temperature, humidity and soil-moisture trends over the last 24 stored hours, and a status chart.</li>
+    <li><span class="ui">Alerts &amp; Rules</span>: alerts for offline nodes, low batteries, high temperature, low soil moisture and very high humidity. Change the thresholds and tap <span class="ui">Save thresholds</span>. Rules run on the phone.</li>
+  </ul>
+  <p>To record a calibration, open a sensor and choose <span class="ui">Calibrate</span>. Enter the reference instrument and the observed offset. Raw readings are not changed.</p>
+
+  <h2>9.1 Getting sensor data into the app</h2>
+  <div class="side">
+    <div class="text">
+      <h3>Option A: CSV file</h3>
+      <p>Loggers that write CSV files to an SD card or USB stick: import the file in Data Exchange › Data Import with the type <i>Sensor readings</i> (column list in Appendix B).</p>
+      <h3>Option B: live link</h3>
+      <p>At the bottom of the Sensor Map tab, the <span class="ui">Live sensor link</span> card connects directly to a sensor node:</p>
+      <ol class="steps">
+        <li><b>Bluetooth:</b> first pair the node in Android Settings › Bluetooth (common PINs: 1234 or 0000). Then tap <span class="ui">Bluetooth</span> and pick the node. Nodes must offer the Serial Port Profile, for example HC-05/HC-06 modules or ESP32 <i>BluetoothSerial</i>.</li>
+        <li><b>USB-OTG:</b> connect the node with an OTG adapter, tap <span class="ui">USB-OTG</span>, choose the device and the baud rate (9600–115200), and allow access when Android asks. Supported: CDC-ACM devices such as Arduino Uno/Leonardo/Micro, ESP32-S2/S3 with native USB, Raspberry Pi Pico. Not supported: CH340 and CP210x adapters.</li>
+        <li>Enter the sensor ID to use when the node does not send one.</li>
+      </ol>
+    </div>
+    <figure class="shot"><img src="img_s/sensors_link.jpg" alt=""><figcaption><b>Live sensor link</b> · Bluetooth or USB</figcaption></figure>
+  </div>
+  <p>Live values appear at once. The app checks each value for plausibility (temperature −40…70 °C, humidity 0–100 %, pH 0–14 …). It stores one reading per minute per sensor, so a node that reports every second does not fill the phone. New sensor IDs are added automatically as <i>Unplaced</i>. Set their position in the Sensor List. Appendix C describes the line format for programming your own node.</p>
+</section>
+
+<!-- ================================================================ 10 -->
+<section id="c10">
+  <h1><span class="num">10</span>Materials Exchange</h1>
+  <div class="shots">
+    <figure class="shot"><img src="img_s/materials.jpg" alt=""><figcaption><b>Marketplace</b> · institute catalogue</figcaption></figure>
+    <figure class="shot"><img src="img_s/register.jpg" alt=""><figcaption><b>Register Product</b> · offer your own products</figcaption></figure>
+  </div>
+  <ul>
+    <li><span class="ui">Marketplace</span>: seeds, fertilisers, pesticides, equipment and tools from the institute's catalogue, with photos, prices and stock. The banner shows the catalogue date. Prices are valid as of that date and are confirmed when the request is processed.</li>
+    <li>Choose a product and <span class="ui">Request</span> a quantity. The request is saved under <span class="ui">My Requests</span> and exported to the institute as a file, like expert questions.</li>
+    <li><span class="ui">Register Product</span>: offer your own produce or inputs (name, category, price, quantity, unit, contact, details, photo). Registered products are published in shared catalogues only after the institute approves them.</li>
+    <li><span class="ui">My Products</span>: your registered products and their approval status.</li>
+  </ul>
+  <p class="small">Purchase requests and product registration require registration and the matching license entitlements.</p>
+</section>
+
+<!-- ================================================================ 11 -->
+<section id="c11">
+  <h1><span class="num">11</span>Data Exchange and backup</h1>
+  <p>Data Exchange (menu › Data Exchange, or Field tools on Home) moves data in and out of the app. All transfers are file-based. Nothing is sent over a network.</p>
+
+  <h2>11.1 Importing CSV files</h2>
+  <div class="side">
+    <div class="text">
+      <ol class="steps">
+        <li>Choose the data type: <i>Crop &amp; Field Data</i>, <i>Sensor readings</i>, <i>Measurements</i> or <i>Activities / Diary</i>.</li>
+        <li>Tap <span class="ui">Browse</span> and pick the CSV file. Excel workbooks must first be saved as <i>CSV UTF-8</i>.</li>
+        <li>Check the <b>column mapping</b>. The app matches your column names to its fields (for example <code>Temp</code>, <code>temperature</code> or <code>Temperature C</code> all map to temperature). Required columns that are missing are marked ❌.</li>
+        <li>Review the preview and options (skip duplicate readings), then import. A progress window shows the rows processed, and you can cancel.</li>
+      </ol>
+      <p>Rows with errors (missing required values, numbers that are not numbers, invalid dates) are skipped and listed in the summary.</p>
+    </div>
+    <figure class="shot"><img src="img_s/import.jpg" alt=""><figcaption><b>Data Import</b> · choose file and type</figcaption></figure>
+  </div>
+
+  <h2>11.2 Exporting</h2>
+  <p><span class="ui">Data Export</span> writes field records, activities, measurements, sensor readings (last 7 days, 30 days or all) and requests as CSV (UTF-8). The files open directly in Excel. You choose where to save them, for example on a USB stick.</p>
+
+  <h2>11.3 Encrypted backup and restore</h2>
+  <div class="side">
+    <div class="text">
+      <p>A backup (<code>.hyfbackup</code>) contains the database, settings and photos. It is encrypted with your backup password (AES-256-GCM with a key derived from the password) and checked for integrity when restored.</p>
+      <ol class="steps">
+        <li>Open <span class="ui">Backup &amp; Restore</span>. Enter a backup password of at least 8 characters twice.</li>
+        <li>Tap <span class="ui">Create backup</span> and choose where to save it, ideally on an SD card or a computer.</li>
+        <li>To restore, choose <span class="ui">Restore from backup</span>, pick the file and enter its password.</li>
+      </ol>
+      <div class="warn"><b>Keep the password safe</b>Without the password the backup cannot be opened, not even by the institute.</div>
+    </div>
+    <figure class="shot"><img src="img_s/backup.jpg" alt=""><figcaption><b>Backup &amp; Restore</b></figcaption></figure>
+  </div>
+  <h3>Restore points</h3>
+  <p>Before every restore and every package import, the app automatically saves a <b>restore point</b> of the current database. The 8 most recent are kept. If something looks wrong after an import, roll back to the restore point listed under the package.</p>
+
+  <h2>11.4 Signed packages</h2>
+  <div class="side">
+    <div class="text">
+      <p>On the <span class="ui">Packages</span> tab, tap <span class="ui">Choose package file</span> to import any institute package (Appendix A lists the types). The app:</p>
+      <ol>
+        <li>checks the signature against the institute's trusted keys and rejects revoked keys and packages,</li>
+        <li>checks the SHA-256 of every embedded file,</li>
+        <li>saves a restore point,</li>
+        <li>applies all changes in one step. Either everything is imported, or nothing.</li>
+      </ol>
+      <p>The <span class="ui">Imported packages</span> list shows each package's publisher, date and result, with a <span class="ui">Roll back</span> button.</p>
+    </div>
+    <figure class="shot"><img src="img_s/packages.jpg" alt=""><figcaption><b>Packages</b> · import, conflicts, rollback</figcaption></figure>
+  </div>
+
+  <h2>11.5 Conflicts</h2>
+  <p>If you edited an article, product or field on the phone and an incoming package changes the same item, the package does not overwrite your edit. The item appears under <span class="ui">Conflicts</span>. Compare both versions and choose <span class="ui">Keep local</span> or <span class="ui">Use incoming</span>.</p>
+
+  <h2>11.6 App updates</h2>
+  <p>The institute distributes a new APK together with a signed update manifest (<code>.hyfupdate</code>). Import the manifest on the Packages tab. Under <span class="ui">App update</span>, choose the APK file. The app compares the file's SHA-256 with the signed manifest and opens the Android installer only if they match. You may need to allow <i>Install unknown apps</i> once.</p>
+</section>
+
+<!-- ================================================================ 12 -->
+<section id="c12">
+  <h1><span class="num">12</span>My Account</h1>
+  <p>My Account has the tabs <span class="ui">Profile</span>, <span class="ui">License</span>, <span class="ui">Security</span>, <span class="ui">Preferences</span> and <span class="ui">Help &amp; Feedback</span>.</p>
+
+  <h2>12.1 License</h2>
+  <div class="side">
+    <div class="text">
+      <p>The <b>Forecast</b>, <b>Question Service</b>, <b>Product Registration</b> and <b>Purchase Request</b> features need a license from the institute, for six months or one year. Everything else is available without one.</p>
+      <h3>Requesting a license</h3>
+      <ol class="steps">
+        <li>Open My Account › <span class="ui">License</span>. Your installation ID and its QR code are at the top. Tap the QR code to enlarge it.</li>
+        <li>Give the ID to the institute. They can scan the QR code, or you can read out or <span class="ui">Copy</span> the ID.</li>
+        <li>You receive a license as a <b>QR image</b> (<code>.bmp</code>) or a <code>.hyflicense</code> file. Either works.</li>
+      </ol>
+      <h3>Installing the license</h3>
+      <ol class="steps">
+        <li>Copy the file to the phone (USB, SD card).</li>
+        <li>Tap <span class="ui">Import license</span> and choose the file.</li>
+        <li>The app reads the QR code from the image, checks the institute's signature and the installation ID, and shows the licensed features and dates.</li>
+      </ol>
+    </div>
+    <figure class="shot"><img src="img_s/license.jpg" alt=""><figcaption><b>License</b> · installation ID as QR code</figcaption></figure>
+  </div>
+  <div class="note"><b>License as an image</b>The app reads QR codes from <i>image files</i> (BMP or PNG). It does not scan with the camera. Do not resize, crop or re-save the image. Use the original file you received.</div>
+  <div class="warn"><b>Date and time</b>Licenses are checked against the phone's clock. If the clock is set back, or the stored time record has been tampered with, licensed features pause until the date is correct again. Your data is not affected.</div>
+  <p>A license is rejected if it was issued for another installation, if its serial number was revoked by the institute, or if its signature is not valid. The reason is shown, and nothing changes.</p>
+
+  <h2>12.2 Security, Preferences and Help</h2>
+  <div class="shots wide">
+    <figure class="shot"><img src="img_s/security.jpg" alt=""><figcaption><b>Security</b></figcaption></figure>
+    <figure class="shot"><img src="img_s/prefs.jpg" alt=""><figcaption><b>Preferences</b> · theme and font</figcaption></figure>
+    <figure class="shot"><img src="img_s/help.jpg" alt=""><figcaption><b>Help</b> · offline help pages</figcaption></figure>
+  </div>
+  <ul>
+    <li><span class="ui">Security</span>: change your password and review recent activity (imports, rejected packages, license changes) from the local audit log.</li>
+    <li><span class="ui">Preferences</span>: colour theme (Field Green, Golden Paddy, River Teal, Sky Blue, Earth Brown, Plum), font (Sans, Serif, Condensed, Monospace) and font size (Small, Medium, Large). Changes apply immediately.</li>
+    <li><span class="ui">Help &amp; Feedback</span>: short offline guides on getting started, asking questions, measuring, sensors, updates and backups, plus a feedback form whose text you can export for the institute.</li>
+  </ul>
+</section>
+
+<!-- ================================================================ 13 -->
+<section id="c13">
+  <h1><span class="num">13</span>For the institute</h1>
+  <p class="lead">This chapter is for administrators who issue licenses and packages. Do all signing on an offline administrative PC.</p>
+
+  <h2>13.1 Keys</h2>
+  <p>The institute holds two key pairs. Create them once with:</p>
+<pre>java tools/HyfSigner.java genkey &lt;folder&gt;</pre>
+  <table>
+    <tr><th style="width:30%">File</th><th>Purpose</th><th style="width:22%">Keep</th></tr>
+    <tr><td><code>private.pk8.b64</code></td><td>Signs licenses and packages</td><td><b>Secret</b>, offline PC only</td></tr>
+    <tr><td><code>public.b64</code></td><td>Verifies signatures. Built into the app as <code>res/raw/institution_pub.txt</code></td><td>Public</td></tr>
+    <tr><td><code>enc_private.pk8.b64</code></td><td>Opens encrypted expert requests (<code>.hyfquery</code>)</td><td><b>Secret</b></td></tr>
+    <tr><td><code>enc_public.b64</code></td><td>Used by the app to encrypt requests</td><td>Public</td></tr>
+  </table>
+  <div class="warn"><b>Protect the private keys</b>Anyone with <code>private.pk8.b64</code> can issue licenses and packages that every installation accepts. Keep encrypted copies in two safe places. If a key leaks, rotate it (13.4).</div>
+
+  <h2>13.2 Issuing licenses with the License QR Generator</h2>
+  <p><b>HYF License QR Generator</b> is a Windows program that signs a license and saves it as a QR image and a <code>.hyflicense</code> file. It includes its own Java runtime, so nothing has to be installed. Unzip <code>HyfLicenseQR.zip</code> and keep <code>HyfLicenseQR.exe</code> together with its <code>app</code> and <code>runtime</code> folders.</p>
+  <figure><img class="screen-pc" src="img_s/generator.jpg" alt=""></figure>
+  <ol class="steps">
+    <li>Start <code>HyfLicenseQR.exe</code>. Under <b>Keys</b>, browse to <code>private.pk8.b64</code> and, recommended, <code>public.b64</code> for the self-check. The tool remembers these paths.</li>
+    <li>Enter the farmer's <b>installation ID</b> exactly as shown in the app (16 digits, four groups).</li>
+    <li>Tick the <b>entitlements</b>, set the period with <span class="ui">6 months</span> or <span class="ui">1 year</span>, and keep the suggested <b>serial number</b> or type your own.</li>
+    <li>Choose the output folder and press <span class="ui">Generate license QR</span>.</li>
+  </ol>
+  <div class="side" style="align-items:center">
+    <div class="text">
+      <p>Before saving anything, the tool reads the QR code back from the image and verifies the signature with the public key. It then writes:</p>
+      <ul>
+        <li><code>&lt;serial&gt;_&lt;installation&gt;.bmp</code>: the license as a QR code (black and white, about 40 KB),</li>
+        <li><code>&lt;serial&gt;_&lt;installation&gt;.hyflicense</code>: the same license as a file,</li>
+        <li>a line in <code>issued_licenses.csv</code>: your register of issued licenses.</li>
+      </ul>
+      <p>Give the farmer either file. They import it under My Account › License (12.1).</p>
+      <p class="small">Tick <i>Name the signing key (kid)</i> only after a key rotation (13.4). The same tool runs from the command line for batch issuing:<br>
+      <code>runtime\bin\java -jar app\HyfLicenseQR.jar --cli private.pk8.b64 public.b64 &lt;id&gt; forecast,question &lt;from&gt; &lt;until&gt; &lt;serial&gt; &lt;outDir&gt;</code></p>
+    </div>
+    <img src="img_s/license_qr.jpg" alt="" style="width:46mm; border:1px solid #ccc; flex:none">
+  </div>
+
+  <h2>13.3 Packages with HyfSigner</h2>
+  <p><code>tools/HyfSigner.java</code> runs with any JDK 11 or newer (<code>java tools/HyfSigner.java …</code>). Every signing command accepts <code>--kid public.b64</code> to name the signing key.</p>
+  <table>
+    <tr><th style="width:38%">Command</th><th>Creates</th></tr>
+    <tr><td><code>license key id ents from until serial out</code></td><td>A <code>.hyflicense</code> (same as the generator, without the QR image)</td></tr>
+    <tr><td><code>sign key type payload.json out</code></td><td>Any package from a JSON payload: knowledge, forecast, catalog, notice, book, map, ai</td></tr>
+    <tr><td><code>pack key type payload.json filesDir out</code></td><td>A package with embedded files (PDF books, map tiles, GeoJSON, models). Each file is stored with its SHA-256. Max. 60 MB.</td></tr>
+    <tr><td><code>answer key packageId expert answer.txt out</code></td><td>A <code>.hyfanswer</code> for an expert request</td></tr>
+    <tr><td><code>open enc_key in.hyfquery out.json</code></td><td>Decrypts and checks an expert request</td></tr>
+    <tr><td><code>voucher key id amount serial out</code></td><td>A credit voucher for one installation</td></tr>
+    <tr><td><code>update key packageId app.apk code name notes out</code></td><td>A <code>.hyfupdate</code> manifest with the APK's SHA-256 and size</td></tr>
+    <tr><td><code>keys key packageId out [options]</code></td><td>A <code>.hyfkeys</code> key rotation / revocation package (13.4)</td></tr>
+    <tr><td><code>verify public.b64 file</code> · <code>kid public.b64</code></td><td>Checks a file before distribution · prints a key ID</td></tr>
+  </table>
+  <p>Every data package needs a unique <code>package_id</code>. The app refuses to import the same ID twice. Include <code>"schema_version": 2</code> and a <code>"publisher"</code> name. Items with an <code>ext_id</code> and <code>rev</code> are updated in place when a newer revision arrives.</p>
+
+  <h2>13.4 Key rotation and revocation</h2>
+<pre>java tools/HyfSigner.java keys private.pk8.b64 KEYS-2027-01 keys.hyfkeys ^
+     --add new/public.b64 --revoke-license LIC-20260101-0042 ^
+     --revoke-voucher V-77 --reason "Annual key rotation"</pre>
+  <ul>
+    <li>Sign a key package with a key the devices <b>already trust</b>. After import, devices trust the added key as well.</li>
+    <li>From then on, sign with the new key and add <code>--kid new/public.b64</code>, or tick <i>Name the signing key</i> in the generator.</li>
+    <li>Revoke the old key with <code>--revoke-key &lt;kid&gt;</code> in a later package. The app refuses a package that would leave it with no trusted key.</li>
+    <li>Revoked license serials, vouchers and package IDs are rejected on import from then on.</li>
+  </ul>
+</section>
+
+<!-- ================================================================ 14 -->
+<section id="c14">
+  <h1><span class="num">14</span>Troubleshooting</h1>
+  <table>
+    <tr><th style="width:36%">Problem</th><th>What to do</th></tr>
+    <tr><td>"Signature is not valid" when importing</td><td>The file was changed or damaged in transfer, or was not issued by your institute. Copy the original file again. If it persists, ask the institute to check it with <code>HyfSigner verify</code>.</td></tr>
+    <tr><td>"This license was issued for another installation"</td><td>The installation ID on the license does not match this phone. Send the institute the ID shown under My Account › License. Reinstalling the app creates a new ID.</td></tr>
+    <tr><td>"No readable license QR code in this image"</td><td>The image was resized, cropped, compressed or photographed. Use the original <code>.bmp</code> file, or the <code>.hyflicense</code> file.</td></tr>
+    <tr><td>Licensed features paused, clock warning</td><td>Set the correct date and time in Android settings. The features return at the next check, within a few minutes.</td></tr>
+    <tr><td>"Package … has already been imported"</td><td>Nothing to do: the content is already on the phone. The institute must use a new package ID for new content.</td></tr>
+    <tr><td>Imported data looks wrong</td><td>Data Exchange › Packages › <span class="ui">Roll back</span> on that package, or restore an earlier restore point.</td></tr>
+    <tr><td>Bluetooth node not listed</td><td>Pair it first in Android Settings › Bluetooth and switch Bluetooth on. The node must support the Serial Port Profile. Bluetooth Low Energy-only modules are not supported.</td></tr>
+    <tr><td>USB device "not a CDC-ACM serial device"</td><td>The board uses a CH340 or CP210x USB chip. Use a board with native USB (Leonardo, ESP32-S2/S3, Pico), or log to SD card and import the CSV.</td></tr>
+    <tr><td>Live link connected, but "unreadable line"</td><td>Check the node's output format (Appendix C) and the baud rate.</td></tr>
+    <tr><td>Irrigation advice says "indicative"</td><td>Fewer than 4 of the last 7 days have temperature data. Check the sensor and import missing readings.</td></tr>
+    <tr><td>Calibrated length rejected</td><td>Set a reference first. It must be at least 30 pixels long in the photo, with a length between 0 and 500 cm.</td></tr>
+    <tr><td>Forgot the backup password</td><td>The backup cannot be opened. Make a new backup with a new password and store the password safely.</td></tr>
+    <tr><td>License QR Generator does not start</td><td>Keep <code>HyfLicenseQR.exe</code> in the same folder as <code>app</code> and <code>runtime</code>. Do not move the exe on its own.</td></tr>
+  </table>
+</section>
+
+<!-- ================================================================ APPENDICES -->
+<section id="c15">
+  <h1><span class="num">A</span>Appendices</h1>
+  <h2>A. File types</h2>
+  <table>
+    <tr><th style="width:24%">Extension</th><th>Content</th><th style="width:30%">Where to import</th></tr>
+    <tr><td><code>.hyflicense</code> / <code>.bmp</code></td><td>Installation license (file or QR image)</td><td>My Account › License</td></tr>
+    <tr><td><code>.hyfdata</code></td><td>Knowledge, forecasts, bulletins, notices</td><td>Data Exchange › Packages</td></tr>
+    <tr><td><code>.hyfmarket</code></td><td>Materials catalogue</td><td>Data Exchange › Packages</td></tr>
+    <tr><td><code>.hyfbook</code></td><td>Publications with full text (PDF or text)</td><td>Data Exchange › Packages</td></tr>
+    <tr><td><code>.hyfmap</code></td><td>Offline base map or tiles and field boundaries</td><td>Data Exchange › Packages</td></tr>
+    <tr><td><code>.hyfai</code></td><td>AI model and approved questions and answers</td><td>Data Exchange › Packages</td></tr>
+    <tr><td><code>.hyfupdate</code></td><td>Signed APK update manifest</td><td>Data Exchange › Packages</td></tr>
+    <tr><td><code>.hyfkeys</code></td><td>Key rotation and revocation</td><td>Data Exchange › Packages</td></tr>
+    <tr><td><code>.hyfquery</code> / <code>.hyfanswer</code></td><td>Encrypted expert request / signed answer</td><td>Questions › Expert Service</td></tr>
+    <tr><td><code>.hyfbackup</code></td><td>Encrypted backup of all data</td><td>Data Exchange › Backup &amp; Restore</td></tr>
+    <tr><td><code>.csv</code></td><td>Fields, readings, measurements, activities</td><td>Data Exchange › Data Import</td></tr>
+    <tr><td><code>.geojson</code></td><td>Field boundaries</td><td>GIS Map › GeoJSON</td></tr>
+  </table>
+
+  <h2>B. CSV columns for import</h2>
+  <p>Column names are not case-sensitive. Common alternatives are recognised (for example <code>timestamp</code> for <code>ts</code>). <b>Bold</b> columns are required. Dates are <code>yyyy-MM-dd</code>, times <code>yyyy-MM-dd HH:mm</code>.</p>
+  <table>
+    <tr><th style="width:24%">Type</th><th>Columns</th></tr>
+    <tr><td>Crop &amp; Field Data</td><td><b>id</b>, name, <b>area</b> (ha), <b>crop</b>, variety, stage, planting_date, harvest_date</td></tr>
+    <tr><td>Sensor readings</td><td><b>sensor_id</b>, <b>ts</b>, temperature (°C), humidity (%), soil_moisture (%), ph, ec (mS/cm), light (lux), co2 (ppm), wind (m/s), rain (mm)</td></tr>
+    <tr><td>Measurements</td><td><b>type</b>, <b>value</b>, unit, method, field_id, created, notes</td></tr>
+    <tr><td>Activities / Diary</td><td><b>field_id</b>, <b>date</b>, <b>type</b>, description, done</td></tr>
+  </table>
+<pre>sensor_id,ts,temperature,humidity,soil_moisture,ph,ec,light,co2,wind,rain
+S-01,2026-12-16 07:00,23.9,90.5,36,6.6,1.28,16915,410,3.4,0</pre>
+
+  <h2>C. Sensor node line format (live link)</h2>
+  <p>A node sends one line of text per reading, ending with a line break. Values are <code>KEY=value</code> pairs separated by commas, semicolons or spaces. <code>:</code> may be used instead of <code>=</code>.</p>
+<pre>ID=S-01,T=24.5,H=61,SM=32,PH=6.4,EC=1.2,L=18000,CO2=420,RAIN=0,WIND=2.1</pre>
+  <table>
+    <tr><th style="width:26%">Keys (any of)</th><th style="width:30%">Value</th><th>Accepted range</th></tr>
+    <tr><td>ID, SENSOR, NODE</td><td>Sensor ID</td><td>1–32 letters, digits, - _ .</td></tr>
+    <tr><td>T, TEMP, TEMPERATURE</td><td>Air temperature, °C</td><td>−40 … 70</td></tr>
+    <tr><td>H, RH, HUM</td><td>Relative humidity, %</td><td>0 … 100</td></tr>
+    <tr><td>SM, SOIL, MOISTURE</td><td>Soil moisture, %</td><td>0 … 100</td></tr>
+    <tr><td>PH</td><td>Soil pH</td><td>0 … 14</td></tr>
+    <tr><td>EC</td><td>Soil EC, mS/cm</td><td>0 … 50</td></tr>
+    <tr><td>L, LUX, LIGHT</td><td>Light, lux</td><td>0 … 200 000</td></tr>
+    <tr><td>CO2</td><td>CO₂, ppm</td><td>0 … 10 000</td></tr>
+    <tr><td>RAIN, R, PRECIP</td><td>Rain since last line, mm</td><td>0 … 500</td></tr>
+    <tr><td>WIND, W, WS</td><td>Wind speed, m/s</td><td>0 … 80</td></tr>
+  </table>
+  <p>Example for an Arduino with a DHT22 sensor, sending every 10 seconds:</p>
+<pre>Serial.print("ID=S-07,T=");  Serial.print(dht.readTemperature(), 1);
+Serial.print(",H=");         Serial.println(dht.readHumidity(), 0);
+delay(10000);</pre>
+
+  <h2>D. Glossary</h2>
+  <table>
+    <tr><th style="width:26%">Term</th><th>Meaning</th></tr>
+    <tr><td>DGCI</td><td>Dark Green Colour Index: a colour measure of leaf greenness, from 0 to 1.</td></tr>
+    <tr><td>ExG</td><td>Excess Green index (2G − R − B), used to separate plants from soil.</td></tr>
+    <tr><td>ET0 / Kc</td><td>Reference evapotranspiration (mm/day) / crop coefficient for the growth stage. ET0 × Kc is the crop's water use.</td></tr>
+    <tr><td>EC</td><td>Electrical conductivity of the soil, an indicator of salinity and nutrients.</td></tr>
+    <tr><td>GeoJSON</td><td>Standard file format for map shapes, readable by most GIS software.</td></tr>
+    <tr><td>Installation ID</td><td>Random 16-digit number that identifies one installation of the app. Licenses are bound to it.</td></tr>
+    <tr><td>kid</td><td>Key ID: the first 16 hexadecimal digits of the SHA-256 of a public key.</td></tr>
+    <tr><td>Package</td><td>A signed file from the institute that adds or updates content in the app.</td></tr>
+    <tr><td>Restore point</td><td>Automatic copy of the database taken before an import or restore.</td></tr>
+    <tr><td>SPP / CDC-ACM</td><td>Bluetooth Serial Port Profile / USB serial standard used by sensor nodes.</td></tr>
+  </table>
+  <p class="small" style="margin-top:8mm">High-Yield Farming user guide, version 1.0, December 2026. Screenshots show sample data. Your screens may differ depending on your data, theme and device.</p>
+</section>
+</body>
+</html>

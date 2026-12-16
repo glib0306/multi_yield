@@ -1,0 +1,11 @@
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#1E8E3E</item>
+        <item name="android:colorPrimaryDark">#0B5D2A</item>
+        <item name="android:colorAccent">#1E8E3E</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+    <style name="SplashTheme" parent="AppTheme">
+        <item name="android:windowBackground">@drawable/splash_bg</item>
+    </style>
+</resources>
