@@ -527,7 +527,7 @@
       <ol class="steps">
         <li>Open <span class="ui">Backup &amp; Restore</span>. Enter a backup password of at least 8 characters twice.</li>
         <li>Tap <span class="ui">Create backup</span> and choose where to save it, ideally on an SD card or a computer.</li>
-        <li>To restore, choose <span class="ui">Restore from backup</span>, pick the file and enter its password.</li>
+        <li>To restore, choose <span class="ui">Restore from backup</span>, pick the file and enter its password. The app checks the backup before it changes anything, saves a restore point of your current data, then replaces it and restarts.</li>
       </ol>
       <div class="warn"><b>Keep the password safe</b>Without the password the backup cannot be opened, not even by the institute.</div>
     </div>
@@ -535,7 +535,7 @@
   </div>
   <h3>Restore points</h3>
   <p>Before every restore and every package import, the app automatically saves a <b>restore point</b> of the current database. The 8 most recent are kept. If something looks wrong after an import, roll back to the restore point listed under the package.</p>
-  <div class="note"><b>What is never rolled back</b>Licences, the institute's trusted keys, revocations, your credit balance and the activity log are kept as they are now when you restore a backup or roll back. Only your farm data and imported content go back to the earlier state.</div>
+  <div class="note"><b>What is never rolled back</b>Licences, the institute's trusted keys, revocations, your credit balance and the activity log are kept as they are now when you restore a backup or roll back. Only your farm data and imported content go back to the earlier state. Book, map and AI model files that no longer belong to any record are deleted to free space. Base maps you imported yourself are kept.</div>
 
   <h2>11.4 Signed packages</h2>
   <div class="side">
@@ -676,15 +676,17 @@
     <tr><th style="width:36%">Problem</th><th>What to do</th></tr>
     <tr><td>"Signature is not valid" when importing</td><td>The file was changed or damaged in transfer, or was not issued by your institute. Copy the original file again. If it persists, ask the institute to check it with <code>HyfSigner verify</code>.</td></tr>
     <tr><td>"This license was issued for another installation"</td><td>The installation ID on the license does not match this phone. Send the institute the ID shown under My Account › License. Reinstalling the app creates a new ID.</td></tr>
-    <tr><td>"No readable license QR code in this image"</td><td>The image was resized, cropped, compressed or photographed. Use the original <code>.bmp</code> file, or the <code>.hyflicense</code> file.</td></tr>
+    <tr><td>"No readable license QR code in this image" or "The image is too large"</td><td>The image was resized, cropped, compressed or photographed. Use the original <code>.bmp</code> file (about 40 KB), or the <code>.hyflicense</code> file. Images over 16 megapixels are refused.</td></tr>
     <tr><td>Licensed features paused, clock warning</td><td>Set the correct date and time in Android settings. The features return at the next check, within a few minutes.</td></tr>
     <tr><td>"Package … has already been imported"</td><td>Nothing to do: the content is already on the phone. The institute must use a new package ID for new content.</td></tr>
+    <tr><td>"The package type is not covered by the signature"</td><td>The package was signed with an older HyfSigner, or its type was changed after signing. Ask the institute to sign it again with the current HyfSigner.</td></tr>
     <tr><td>Imported data looks wrong</td><td>Data Exchange › Packages › <span class="ui">Roll back</span> on that package, or restore an earlier restore point.</td></tr>
     <tr><td>Bluetooth node not listed</td><td>Pair it first in Android Settings › Bluetooth and switch Bluetooth on. The node must support the Serial Port Profile. Bluetooth Low Energy-only modules are not supported.</td></tr>
     <tr><td>USB device "not a CDC-ACM serial device"</td><td>The board uses a CH340 or CP210x USB chip. Use a board with native USB (Leonardo, ESP32-S2/S3, Pico), or log to SD card and import the CSV.</td></tr>
     <tr><td>Live link connected, but "unreadable line"</td><td>Check the node's output format (Appendix C) and the baud rate.</td></tr>
     <tr><td>Irrigation advice says "indicative"</td><td>Fewer than 4 of the last 7 days have temperature data. Check the sensor and import missing readings.</td></tr>
     <tr><td>Calibrated length rejected</td><td>Set a reference first. It must be at least 30 pixels long in the photo, with a length between 0 and 500 cm.</td></tr>
+    <tr><td>"Backup is from a newer app version" or "Database integrity check failed"</td><td>Update the app before restoring that backup, or use another backup. Nothing on the phone was changed.</td></tr>
     <tr><td>Forgot the backup password</td><td>The backup cannot be opened. Make a new backup with a new password and store the password safely.</td></tr>
     <tr><td>License QR Generator does not start</td><td>Keep <code>HyfLicenseQR.exe</code> in the same folder as <code>app</code> and <code>runtime</code>. Do not move the exe on its own.</td></tr>
   </table>
