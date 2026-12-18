@@ -1,0 +1,41 @@
+<h1>Discussion</h1>
+
+<h2>Trust travels with the data</h2>
+
+<p>The results suggest that an app with no network can keep trust in what it receives if three conditions hold. The signature must cover every byte that affects interpretation, including the type. Every security-relevant change must be one-way, so that no local action can undo it. And every failure must leave the device as it was. Our own first design broke the first two conditions, and neither break was in the cryptography: the type sat outside the signature, and "restore" was allowed to mean restoring security decisions too. We think this is the main transferable lesson for offline agricultural systems that accept authority from files. The difficult part is deciding what each operation may change; the cryptographic cost, at half a millisecond per verification on the Android runtime, is negligible.</p>
+
+<p>The strict QR decoder shows the same idea at small scale. Error correction is a feature for a camera scanner and a liability for a security decoder, because it silently repairs the kind of change an attacker or a faulty copy makes. The signature alone would have caught a wrong decode; refusing early gives a cheaper and clearer failure. The cost is that a licence image must be the original file. A 1-bit bitmap survives USB sticks and file shares byte for byte, but a messaging app that recompresses images will break it, and the farmer then needs the original or the text version.</p>
+
+<h2>Honest models need field calibration</h2>
+
+<p>The models respond in the right direction: irrigation need rises with heat and dryness and vanishes with forecast rain, pest risk rises in warm humid weeks, and the stated uncertainty grows as inputs disappear. The experiments cannot show that the numbers are right for a particular field. Two findings point to concrete refinements. A 15-degree latitude error changes ET<sub>0</sub> by a quarter or more, which outweighs the 10 % weight a known latitude carries in the completeness score. And the hard rule edges let one percent of humidity move a risk from zero to maximum; smooth temperature-wetness responses in the manner of {citet:magarey2005} would be a better default once calibrated against local outbreak records. For upland crops in humid regions, the known bias of Hargreaves {cite:trajkovic2007} argues for a local correction or for Penman-Monteith when the sensor node also measures radiation.</p>
+
+<h2>Which image index to show</h2>
+
+<p>The illumination experiment has a direct practical consequence. DGCI is the index most often cited for nitrogen status, but {citet:karcher2003} used colour reference disks under controlled light. Without such a reference, DGCI moved by more than ten percent across a realistic exposure range, while the ratio indices did not move. A phone app should either show a ratio index or ask for a reference card in the photo and normalise against it. Cover estimation, in turn, fails at specular glare rather than at shadow, which suggests advising farmers to photograph under diffuse light. These are synthetic results, and they reward methods for exactly the conditions simulated; they show where the methods break, not how well they will do on a farmer's photo.</p>
+
+<h2>Abstention as a design target</h2>
+
+<p>Whether 94 % precision and 80 % abstention are acceptable depends on the cost of each error. A wrongly declined question costs the farmer a trip to the expert service; a confident answer to the wrong question could cost a crop. The shipped settings lean towards caution, and each error cause has a direct remedy: whole-word matching for short terms, a proper light stemmer and a small synonym list maintained with the knowledge base. None of them needs a larger model. We see a role for generative models later, delivered as signed packages and constrained to quote retrieved text, but the evidence-or-silence rule should remain the default for advice on pesticides.</p>
+
+<h2>Limitations and threats to validity</h2>
+
+<p>The image experiments use synthetic images and overstate accuracy on real photos. The question set is small and author-written; a set collected from farmers would be more representative, and a larger knowledge base may lower precision as more articles compete. The weather scenarios are stationary. The completeness weights and pest windows are design choices whose calibration against field error is still open. Device timings come from an x86_64 emulator, not from ARM phones. On the system side, 60,000 PBKDF2 iterations are below the 600,000 currently recommended by OWASP for PBKDF2-HMAC-SHA256 {cite:owasp2023}, backups are encrypted in memory in one piece, the QR decoder reads only clean images, the interface is in English only, and licence expiry cannot be enforced against a user who controls the operating system. The trust model also moves the critical secret to the institute, whose key custody matters as much as anything on the phone. Above all, there was no field trial, so we cannot say whether farmers will use the app, understand its uncertainty statements or change their practice. A trial comparing HYF with ordinary extension contact, with field validation of the image measurements against a chlorophyll meter and manual counts, is the next step.</p>
+
+<h1>Conclusions</h1>
+
+<p>We set out to learn whether a phone with no network could carry a complete agricultural advisory service that stays trustworthy. HYF shows that it can, at a size of 860 KiB and with cryptographic costs below a millisecond for every routine operation. Content, licences, credit, answers, keys and updates all arrive as files that the phone verifies itself, and a restore can return farm data to an earlier state without returning security state. The local models run in milliseconds and tell the farmer how complete their inputs were, and the assistant prefers silence to a guess. The controlled experiments also mark the boundaries of the approach: glare for canopy cover, exposure for DGCI, overlap for grain counts, latitude for ET<sub>0</sub>, and short-word matching for retrieval. Each of these has a concrete remedy. What remains open is the question that matters most to farmers, namely whether advice delivered this way changes what happens in the field, and that can only be answered by a field trial.</p>
+
+<div class="decl">
+<h1 class="nonum">Declarations</h1>
+<p><b>CRediT authorship contribution statement.</b> <span class="ph">[First Author]</span>: Conceptualization, Methodology, Software, Validation, Investigation, Data curation, Writing (original draft), Visualization. <span class="ph">[Second Author]</span>: Supervision, Writing (review and editing). <span class="ph">[Adjust to the actual contributions.]</span></p>
+<p><b>Declaration of competing interest.</b> The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.</p>
+<p><b>Funding.</b> <span class="ph">[Funding sources, or: This research did not receive any specific grant from funding agencies in the public, commercial or not-for-profit sectors.]</span></p>
+<p><b>Data availability.</b> The evaluation harness, the question set, the generated inputs and all raw results are in the <code>docs/research</code> folder of the project repository <span class="ph">[repository URL or DOI]</span>. Each experiment is rerun by one script and reproduces the reported numbers from seeded random generators.</p>
+<p><b>Declaration of generative AI and AI-assisted technologies in the writing process.</b> During the preparation of this work the authors used Claude (Anthropic) to assist with software development, the evaluation scripts and the drafting of this manuscript. After using this tool, the authors reviewed and edited the content as needed and take full responsibility for the content of the publication.</p>
+<p><b>Acknowledgements.</b> <span class="ph">[Acknowledgements]</span></p>
+</div>
+
+<h1 class="nonum">References</h1>
+<!--REFERENCES-->
+</div>

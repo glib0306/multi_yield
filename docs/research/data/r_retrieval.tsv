@@ -1,0 +1,75 @@
+retrieval	1	1	1	1	1,2,3	318.8157	My rice leaves have diamond shaped grey spots with brown edges, what is it?
+retrieval	2	1	1	1	1,4	33.1786	The neck of the rice panicle turned black and broke, how do I stop blast?
+retrieval	3	1	1	1	1	23.2466	Which fungicide should I use against blast on paddy?
+retrieval	4	2	1	2	2,12,4	23.1591	Small brown insects at the base of my rice plants and patches are drying out
+retrieval	5	2	1	2	2	23.3963	What is hopperburn and how many hoppers per hill is too many?
+retrieval	6	2	1	2	2	24.4204	How do I control brown planthopper without killing spiders?
+retrieval	7	3	1	3	3,1	38.7021	Oval lesions on the rice sheath near the water line, what disease?
+retrieval	8	3	1	5	5,3	8.3173	Rhizoctonia on my paddy after heavy nitrogen, what to do
+retrieval	9	3	1	3	3,10	7.6235	How can I reduce sheath blight in a dense rice canopy?
+retrieval	10	4	1	4	4,12	15.8206	When should I transplant rice seedlings and when to drain before harvest?
+retrieval	11	4	1	4	4,12	8.8537	What is the cultivation calendar for paddy from nursery to harvest?
+retrieval	12	4	1	4	4	6.5957	How many days after transplanting does tillering start?
+retrieval	13	5	1	5	5	5.4341	How much urea should I topdress and when?
+retrieval	14	5	1	5	5	5.0691	My leaves look pale, is it nitrogen deficiency?
+retrieval	15	5	1	5	5,1	6.5677	How do I split nitrogen fertilizer applications?
+retrieval	16	6	1	6	6	13.1375	What is integrated pest management?
+retrieval	17	6	0	-	-	3.1905	How do I scout my field and decide when to spray?
+retrieval	18	6	1	6	6	14.1178	How can I avoid insecticide resistance and use biological control?
+retrieval	19	7	1	7	7,11	4.8341	How do I set up drip irrigation with a filter?
+retrieval	20	7	1	7	7	5.0750	My drip emitters are clogged, what should I do?
+retrieval	21	7	1	7	7	4.6617	Can I apply fertilizer through the drip line (fertigation)?
+retrieval	22	8	1	8	8	3.7122	How do I raise soil pH with lime?
+retrieval	23	8	1	8	8	7.6076	How often should I test my soil fertility and organic matter?
+retrieval	24	8	1	8	8	17.2742	The soil EC is high, how do I handle salinity?
+retrieval	25	9	1	9	9	3.2964	Caterpillars are eating the whorl of my maize
+retrieval	26	9	1	9	9	3.5138	How do I control fall armyworm in corn?
+retrieval	27	9	1	9	9	5.2548	Sawdust-like frass in the maize whorl, which larvae is this?
+retrieval	28	10	1	10	10	6.4016	Dark water-soaked spots on tomato leaves spreading fast in wet weather
+retrieval	29	10	0	-	-	2.6235	How do I manage phytophthora on tomatoes?
+retrieval	30	10	1	10	10,3,1	3.5621	Which fungicide works for tomato late blight?
+retrieval	31	11	1	11	11,7	8.4835	When should I sow wheat and how much irrigation does it need?
+retrieval	32	11	1	11	11	12.1739	Orange pustules on wheat leaves, is it rust?
+retrieval	33	11	1	11	11	3.8777	What is the Zadoks scale for wheat growth stages?
+retrieval	34	12	1	12	12,16,4	3.5102	How dry should grain be before storage?
+retrieval	35	12	1	12	12	6.5825	Weevils are in my stored grain, how do I prevent them?
+retrieval	36	12	1	12	12	6.0877	How do I store harvested grain safely after drying?
+retrieval	37	13	1	13	13	2.9548	Grass weeds are taking over my paddy field
+retrieval	38	13	1	13	13	7.7193	Which herbicide can I use in rice and when?
+retrieval	39	13	1	13	13	4.4890	When is the best time for hand weeding in rice?
+retrieval	40	14	1	14	14	2.9940	Soybean is flowering, does it need water now?
+retrieval	41	14	1	14	14	4.4494	How do I inoculate soybean seed with rhizobium?
+retrieval	42	14	0	-	-	10.6849	Pods are not filling on my soybean, why?
+retrieval	43	15	1	15	15,5	8.1833	What is the dark green colour index DGCI?
+retrieval	44	15	1	15	15,5	2.8292	Can a photo of a leaf estimate nitrogen from colour?
+retrieval	45	15	1	15	15	5.7794	Is the greenness index the same as NDVI?
+retrieval	46	16	1	16	16	5.4753	What PPE do I need when spraying pesticide?
+retrieval	47	16	1	12	12,16,4	7.2041	How long must I wait after spraying before harvest (pre-harvest interval)?
+retrieval	48	16	1	16	16	4.2278	How do I read a pesticide label and store chemicals safely?
+retrieval	49	17	1	17	17	3.6472	My cattle are panting in the afternoon heat, what should I do?
+retrieval	50	17	1	17	17,15	6.2104	What is the temperature humidity index THI for livestock?
+retrieval	51	17	1	17	17	11.9000	How much shade and water do cows need in hot weather?
+retrieval	52	18	1	18	18	3.7168	How do I calibrate my knapsack sprayer?
+retrieval	53	18	1	18	18,2,6	5.2828	Which nozzle gives the right application rate per hectare?
+retrieval	54	18	1	2	2,18	3.1306	How do I check the sprayer output per minute?
+retrieval	55	0	0	-	-	4.5307	How do I fix the chain on my motorbike?
+retrieval	56	0	0	-	-	1.9677	What is the price of gold today?
+retrieval	57	0	0	-	-	3.2590	How much oxygen does a fish pond need?
+retrieval	58	0	0	-	-	2.9160	Coffee leaf rust is spreading on my coffee trees
+retrieval	59	0	0	-	-	3.4923	How do I raise chickens for eggs?
+retrieval	60	0	0	-	-	3.3131	What is the best mobile phone for farmers?
+retrieval	61	0	0	-	-	7.1765	How do I apply for a bank loan for my farm?
+retrieval	62	0	1	10	10	8.8562	Banana bunchy top virus symptoms
+retrieval	63	0	0	-	-	2.9292	How do I prune mango trees?
+retrieval	64	0	0	-	-	2.2798	What vaccine should my goats get?
+retrieval	65	0	0	-	-	1.9967	How do I make cheese from milk?
+retrieval	66	0	1	9	9	2.7106	Who won the football match yesterday?
+retrieval	67	0	0	-	-	4.7312	How do I repair a tractor gearbox?
+retrieval	68	0	0	-	-	169.3594	What is the weather in Paris?
+retrieval	69	0	0	-	-	2.0739	How do I grow mushrooms indoors?
+retrieval	70	0	0	-	-	2.2443	Cassava mosaic disease control
+retrieval	71	0	1	12	12,4	2.5687	How do I keep bees and harvest honey?
+retrieval	72	0	0	-	-	3.5713	How much does a solar panel cost?
+retrieval	73	0	1	2	2	2.9581	How do I write a business plan?
+retrieval	74	0	0	-	-	1.9178	What is the capital of Australia?
+followup	alone	0		with_previous	1	2

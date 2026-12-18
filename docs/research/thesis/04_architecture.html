@@ -1,0 +1,79 @@
+<h1>System Architecture and Implementation</h1>
+
+<p>HYF has three parts: the Android application that farmers use, the HyfSigner tool with which the institute signs content and opens sealed questions, and the Licence QR Generator, which issues licences as images. This chapter describes the application's structure, its data model and user interface, and the two institute tools. The trust mechanisms, models and measurements are described in Chapters 5 to 8.</p>
+
+<h2>Overview</h2>
+
+<p>{fig:arch} shows the application in four layers. The presentation layer holds sixteen activities, one per screen family, all built in Java code without XML layouts. Below it, the domain and service layer contains the agronomy models, image measurement, the assistant, the serial sensor link, map georeferencing and the security components. These classes depend on Android only where they must, for example to read a bitmap or a Keystore key, and the Android-free ones are unit-tested on the desktop. The storage layer has one SQLite database with thirty tables, app-private folders for larger content, a set of restore points and Android's preferences file. Outside the phone there are only files and, optionally, field sensor nodes.</p>
+
+<figure id="fig-arch"><img src="figs/architecture.svg" style="width:100%"><figcaption>Layered architecture of the HYF application. Everything above the bottom band runs on the phone without a network connection.</figcaption></figure>
+
+<p>{tab:loc} gives the size of each package. The screens account for 42 % of the code, the shared UI toolkit for another 25 %, and the core services, which hold the security logic, for 22 %. The total is 12,407 lines in 50 files. A further 480 lines of unit tests cover the Android-free parts.</p>
+
+<table id="tab-loc">
+<caption>Source code of the application by package (Java, lines including comments).</caption>
+<tr><th>Package</th><th>Responsibility</th><th class="r">Files</th><th class="r">Lines</th></tr>
+<tr><td><code>screens</code></td><td>Activities: home, knowledge, forecast, questions, measurement, farm, map, sensors, data exchange, account, library</td><td class="r">16</td><td class="r">5,232</td></tr>
+<tr><td><code>ui</code></td><td>BaseActivity, layout helpers, icons, images, photo editor, carousel and chart widgets</td><td class="r">15</td><td class="r">3,121</td></tr>
+<tr><td><code>core</code></td><td>Crypto, packages, licensing, Keystore seal, QR codec, serial link, geo, restore points, background work</td><td class="r">13</td><td class="r">2,757</td></tr>
+<tr><td><code>data</code></td><td>Database helper and schema, seed content, agronomy models, row type</td><td class="r">4</td><td class="r">939</td></tr>
+<tr><td><code>measure</code></td><td>Image measurement and polygon area</td><td class="r">1</td><td class="r">192</td></tr>
+<tr><td><code>ai</code></td><td>Local retrieval assistant</td><td class="r">1</td><td class="r">166</td></tr>
+<tr><td colspan="2"><b>Total</b></td><td class="r"><b>50</b></td><td class="r"><b>12,407</b></td></tr>
+</table>
+
+<h2>Data model</h2>
+
+<p>All records and content live in one SQLite database, created on first run and seeded with sample content. The thirty tables fall into five groups.</p>
+<ul>
+<li><b>Farm records:</b> <code>fields</code>, <code>activities</code>, <code>yields</code>, <code>measurements</code>, <code>sensors</code>, <code>readings</code>, <code>map_layers</code>.</li>
+<li><b>Content from the institute:</b> <code>articles</code> (with an FTS4 index), <code>chemicals</code>, <code>publications</code>, <code>products</code>, <code>forecasts</code>, <code>bulletins</code>, <code>notices</code>, <code>quotes</code>, <code>models</code>.</li>
+<li><b>Interaction:</b> <code>bookmarks</code>, <code>history</code>, <code>requests</code>, <code>conversations</code>, <code>messages</code>, <code>feedback</code>.</li>
+<li><b>Security state:</b> <code>licenses</code>, <code>trusted_keys</code>, <code>revocations</code>, <code>ledger</code> (credit), <code>audit</code>.</li>
+<li><b>Exchange bookkeeping:</b> <code>packages</code>, <code>conflicts</code>, <code>updates</code>.</li>
+</ul>
+<p>The security-state group is treated differently from all others during restore and rollback, as Chapter 5 explains. Records that the institute can update carry an external identifier and a revision number (DATA-01), so a newer revision replaces an older one in place, while a local edit made on the phone is never silently overwritten: the incoming version is stored in <code>conflicts</code> for the user to resolve. Schema changes are numbered migrations that never drop user data; the current schema version is 2.</p>
+
+<p>Sensor readings are stored as one row per time step with nullable columns for temperature, humidity, soil moisture, soil pH, soil EC, light, CO2, rain and wind, so that a node reporting only some quantities fits the same table. The agronomy models query this table directly, which keeps them independent of how the readings arrived: by CSV import, by live serial link or by manual entry.</p>
+
+<h2>User interface</h2>
+
+<p>The interface follows the mock-ups in the SRS. A splash screen opens the database while showing the app and institute names (UI-01). The home screen has a guide bar with a time-of-day greeting and chips with the latest sensor values and today's forecast, a picture carousel of the main services that advances every three seconds and can be paused (UI-04), a grid of six modules and a bottom navigation bar with a large camera button (UI-06). Six colour themes are available (UI-07). {fig:screens} shows three representative screens.</p>
+
+<figure id="fig-screens" class="shots" data-short="Home, crop growth forecast and field measurement screens"><img src="../userguide/img_s/home.jpg"><img src="../userguide/img_s/forecast_crop.jpg"><img src="../userguide/img_s/measure.jpg"><figcaption>Home screen with live chips and highlights carousel (left), crop growth forecast with stage estimate (centre) and field measurement (right). Screenshots from the Android 14 emulator with sample data.</figcaption></figure>
+
+<p>Because the project uses no support libraries, the UI is built from a small in-house toolkit. <code>BaseActivity</code> provides the title band, the tab strip and the bottom navigation for every screen. <code>Ui</code> builds cards, buttons, statistic tiles and banners with consistent spacing. Icons are Material Round vector drawables, looked up from short keys by the <code>Icons</code> class, so that text and icons render the same on every Android version. Charts (line, bar, donut, risk bar, timeline) and the farm map are custom <code>View</code> subclasses. Long operations such as imports, backups and image analysis run on a background thread with a progress dialog (NFR-03); out-of-memory errors in these tasks are caught and reported instead of crashing the app.</p>
+
+<h2>Exchange formats</h2>
+
+<p>Every file the institute sends uses the same signed envelope, described in {sec:envelope}, and differs only in its declared type and payload. {tab:formats} lists the formats. Two formats flow the other way: sealed questions, encrypted to the institute's public key, and encrypted backups, which stay with the farmer.</p>
+
+<table id="tab-formats">
+<caption>File formats exchanged by HYF. All institute-to-phone files are signed envelopes.</caption>
+<tr><th style="width:18%">Extension</th><th style="width:12%">Type</th><th>Content</th></tr>
+<tr><td>.hyfdata</td><td>knowledge, forecast, notice</td><td>Articles, pesticide data, forecasts with issue date, bulletins, notices</td></tr>
+<tr><td>.hyfmarket</td><td>catalog</td><td>Approved products with prices and stock as of the catalogue's issue date</td></tr>
+<tr><td>.hyfbook</td><td>book</td><td>Publications with embedded PDF or text files</td></tr>
+<tr><td>.hyfmap</td><td>map</td><td>Georeferenced base-map images and field layers</td></tr>
+<tr><td>.hyfai</td><td>ai</td><td>Model files with a capability description, reported by the assistant</td></tr>
+<tr><td>.hyfupdate</td><td>update</td><td>Manifest with the SHA-256 of a new APK; the APK is installed only if it matches</td></tr>
+<tr><td>.hyfkeys</td><td>keys</td><td>Added keys and revoked keys, licences, packages and vouchers</td></tr>
+<tr><td>.hyflicense / .bmp</td><td>license</td><td>Installation-bound entitlements, as text or as a QR image</td></tr>
+<tr><td>.hyfvoucher</td><td>voucher</td><td>Installation-bound credit for the expert service</td></tr>
+<tr><td>.hyfanswer</td><td>answer</td><td>An expert's signed reply to a sealed question</td></tr>
+<tr><td>.hyfquery</td><td>(sealed)</td><td>Phone to institute: question, photos and context, encrypted with ECIES</td></tr>
+<tr><td>.hyfbackup</td><td>(encrypted)</td><td>Database, settings and photos, AES-256-GCM with a password-derived key</td></tr>
+<tr><td>.csv</td><td>(plain)</td><td>Import of fields, sensor readings, measurements and activities; export of records</td></tr>
+</table>
+
+<h2>Institute tools</h2>
+
+<p><b>HyfSigner</b> is a single-file Java program of 362 lines that runs with any JDK 11 or newer without compilation (<code>java tools/HyfSigner.java</code>). It generates the signing key pair and the separate encryption key pair, signs payloads of any type, packs a folder of files into a package with per-file SHA-256 hashes, issues licences, vouchers and update manifests, builds key-rotation and revocation lists, opens sealed questions and verifies any signed file before distribution. When a payload carries a package identifier, HyfSigner writes the package type into the signed payload and refuses to sign if the payload already declares a different type. {sec:envelope} explains why this matters.</p>
+
+<p>The <b>Licence QR Generator</b> is a Swing desktop program for the staff who issue licences. The officer enters or scans the farmer's installation ID, chooses the features and validity dates and clicks Generate. The program signs the licence, encodes it as a QR code at error-correction level M, writes a 1-bit BMP of about 40 KB together with a <code>.hyflicense</code> text file, reads the QR back from the written image, verifies the signature as a self-check and appends the licence to a register. A 41-line C# launcher, compiled with the .NET Framework compiler that ships with Windows, starts the bundled Java runtime, so the officer sees an ordinary <code>.exe</code> and needs no separate Java installation. The QR code is produced by the same <code>Qr</code> class as the phone uses, compiled without its Android-specific section.</p>
+
+<h2>Build, test and release</h2>
+
+<p>The release APK is 879,919 bytes (859 KiB) without code shrinking: 526,104 bytes of Dalvik bytecode, 533,053 bytes in 41 bundled photographs and the remainder in other resources. Release signing reads a keystore from a properties file that is excluded from version control, so the repository holds no private keys. Unit tests run on the JVM with JUnit 4: 39 tests cover the QR codec, sensor-line parsing, CSV handling, map geometry, cryptographic helpers and the agronomy functions, and all of them pass. A mutation check, in which deliberate errors were introduced into the tested code, confirmed that the tests do fail when the code is wrong.</p>
+
+<p>With the overall structure in place, the next chapter turns to the part of the design that answers RQ1: how the app decides what to trust.</p>

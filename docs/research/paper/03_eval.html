@@ -1,0 +1,116 @@
+<h1>Evaluation method</h1>
+
+<p>The evaluation measures the code that ships, not a re-implementation of it. Our harness copies six classes from the application's source tree without changes: the stage, irrigation and pest models, the image measurement class, the assistant, the QR codec (with its Android drawing section removed by a marker-based filter) and two small utility classes. Where these use Android APIs, the harness supplies minimal stand-ins: a pixel-array <code>Bitmap</code>, a <code>Color</code> class whose RGB-to-HSV conversion follows Skia, the library Android calls, and an in-memory database that answers the queries the classes issue and emulates the FTS4 tokenizer and prefix matching. For all 74 test questions the emulated candidate sets were identical to those returned by SQLite's own FTS4 engine on the app's database.</p>
+
+<p>The harness ran on two runtimes. Desktop runs used an Intel Core i5-10210U with 32 GB of memory under Windows 11 and OpenJDK 11.0.13. For Android runs the compiled classes were converted to Dalvik bytecode with <code>d8</code> and executed with <code>dalvikvm</code> on an Android 14 x86_64 emulator on the same machine, which uses the platform's Conscrypt provider as a phone does. Emulator timings therefore reflect the Android software stack, not a particular phone's processor. Retrieval and irrigation outputs were identical on both runtimes. All generated inputs come from seeded random generators, and the raw results and scripts are published with the paper (see Data availability).</p>
+
+<p>Functional tests of the trust layer combined 39 JVM unit tests with end-to-end tests on the emulator using crafted files. The quantitative experiments covered the QR codec (capacity, speed, corrupted input), the cost of each cryptographic operation, the irrigation and pest models under synthetic weather, the image methods on synthetic images with known ground truth, polygon area against a geodesic reference, and the assistant on a question set. System measurements (APK size, cold start, memory) were taken on the emulator.</p>
+
+<h1>Results</h1>
+
+<h2>Trust layer, restore and QR codec</h2>
+
+<p>Every functional case behaved as designed. Signed map and book packages with embedded files were imported and recorded with a restore point; a package relabelled to another type after signing was rejected, as was an old-style package without an inner type until it was re-signed; four licences delivered as 1-bit BMP images were decoded, verified and activated; and the licence QR shown on the account screen was module-for-module identical to a reference encoder. Unit tests confirmed that wrong passwords, tampered backups, tampered QR images and blank images are rejected. The QR encoder's output was bit-for-bit identical to the Python <code>qrcode</code> library at levels L and M for all 40 versions, and the decoder read all 156 reference images that library produced. The measured byte-mode capacity matched the ISO/IEC 18004 table {cite:iso18004} at every version tested, from 17 bytes (version 1, L) to 2,953 bytes (version 40, L) and 2,331 bytes (version 40, M).</p>
+
+<p>In the restore scenario, a full encrypted backup was made, a new licence was imported afterwards and the backup was restored. Both licences were present after the restore, the installation identifier was unchanged, the database passed its integrity check, and after a full restart all four licensed features were active with no tamper flag. Before the restore fix, the same scenario lost the newer licence and raised a false tamper alarm. Rolling back only a map package removed the map's content folder and kept a book package's folder.</p>
+
+<p>To test the strict decoder, we flipped between 1 and 20 random modules in 400 copies of a code for each of seven payload sizes. {tab:qrcorrupt} shows that 2,796 of 2,800 corrupted codes were rejected and 4 decoded to the correct text, because the flipped modules fell outside the codewords. None decoded to wrong text, on either runtime. Encoding a 2,300-byte payload took 15.3 ms and decoding 8.6 ms on the Android runtime.</p>
+
+<table id="tab-qrcorrupt" class="wide">
+<caption>Decoder outcomes on corrupted QR codes (1 to 20 flipped modules, 400 trials per payload size).</caption>
+<tr><th>Payload (bytes)</th><th class="r">100</th><th class="r">400</th><th class="r">800</th><th class="r">1,200</th><th class="r">1,600</th><th class="r">2,000</th><th class="r">2,300</th><th class="r">Total</th></tr>
+<tr><td>Rejected</td><td class="r">400</td><td class="r">400</td><td class="r">398</td><td class="r">399</td><td class="r">400</td><td class="r">399</td><td class="r">400</td><td class="r">2,796</td></tr>
+<tr><td>Decoded, correct text</td><td class="r">0</td><td class="r">0</td><td class="r">2</td><td class="r">1</td><td class="r">0</td><td class="r">1</td><td class="r">0</td><td class="r">4</td></tr>
+<tr><td>Decoded, wrong text</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">0</td><td class="r">0</td></tr>
+</table>
+
+<h2>Cost of the cryptography</h2>
+
+<p>{tab:crypto} gives the time of each operation with the app's parameters. On the Android runtime a signature verification took under half a millisecond and sealing a question under one millisecond. The dominant cost is PBKDF2, about half a second per backup or restore. Elliptic-curve operations were about ten times faster on Android, whose provider uses BoringSSL's optimised P-256 code, than with OpenJDK 11's SunEC provider. Bulk AES-GCM was faster on the desktop. The 64 MiB test exceeded the default heap of <code>dalvikvm</code> and was not run on Android; the app encrypts a backup in one piece in memory, which suits backups of tens of megabytes but not thousands of full-resolution photos.</p>
+
+<table id="tab-crypto">
+<caption>Time per operation. JVM: OpenJDK 11 on the desktop; ART: Android 14 runtime on the emulator.</caption>
+<tr><th>Operation</th><th class="r">JVM</th><th class="r">ART</th></tr>
+<tr><td>ECDSA P-256 sign, 700 B</td><td class="r">5.12 ms</td><td class="r">0.21 ms</td></tr>
+<tr><td>ECDSA P-256 verify, 700 B</td><td class="r">4.87 ms</td><td class="r">0.47 ms</td></tr>
+<tr><td>ECIES seal, 4 KiB</td><td class="r">9.03 ms</td><td class="r">0.81 ms</td></tr>
+<tr><td>PBKDF2, 60,000 iterations</td><td class="r">238 ms</td><td class="r">508 ms</td></tr>
+<tr><td>AES-256-GCM, 16 MiB</td><td class="r">35.2 ms</td><td class="r">230 ms</td></tr>
+<tr><td>SHA-256, 1 MiB</td><td class="r">8.34 ms</td><td class="r">7.55 ms</td></tr>
+</table>
+
+<h2>Irrigation model</h2>
+
+<p>We generated hourly weather for the seven days before the evaluation date (11 to 17 December) at 15 degrees north in three scenarios: hot-dry (mean 30 C, about 55 % RH, no rain, soil moisture 18 %), mild (24 C, 72 %, light rain, 26 %) and humid-wet (26 C, 91 %, daily rain, 35 %), with 0, 3 and 30 mm of forecast rain for the next three days. Rice used paddy soil readings of 55, 70 and 85 %. {tab:irr} shows that the model ranked the scenarios as expected. In the hot-dry case the refill allowance is why the need exceeds 3 ET<sub>c</sub>. All runs had complete inputs, so the stated uncertainty was the 25 % minimum. Replacing the app's hourly-mean T<sub>mean</sub> with the FAO-56 midrange definition changed ET<sub>0</sub> by at most 0.33 %.</p>
+
+<table id="tab-irr" class="wide">
+<caption>Irrigation model outputs at mid-season, 15 degrees N, 11 to 17 December. N<sub>3</sub> is the three-day need.</caption>
+<tr><th>Scenario</th><th>Crop (stage)</th><th class="r">K<sub>c</sub></th><th class="r">ET<sub>0</sub> (mm/d)</th><th class="r">3 ET<sub>c</sub> (mm)</th><th class="r">Rain forecast (mm)</th><th class="r">Soil (%)</th><th class="r">N<sub>3</sub> (mm)</th><th>Level</th></tr>
+<tr><td>Hot-dry</td><td>Rice (panicle)</td><td class="r">1.20</td><td class="r">4.95</td><td class="r">17.8</td><td class="r">0</td><td class="r">55</td><td class="r">42.8</td><td>High</td></tr>
+<tr><td>Hot-dry</td><td>Maize (tasseling)</td><td class="r">1.20</td><td class="r">4.95</td><td class="r">17.8</td><td class="r">0</td><td class="r">18</td><td class="r">32.8</td><td>High</td></tr>
+<tr><td>Hot-dry</td><td>Wheat, soybean</td><td class="r">1.15</td><td class="r">4.95</td><td class="r">17.1</td><td class="r">0</td><td class="r">18</td><td class="r">32.1</td><td>High</td></tr>
+<tr><td>Mild</td><td>Rice, maize</td><td class="r">1.20</td><td class="r">3.72</td><td class="r">13.4</td><td class="r">3</td><td class="r">70 / 26</td><td class="r">11.0</td><td>Moderate</td></tr>
+<tr><td>Mild</td><td>Wheat, soybean</td><td class="r">1.15</td><td class="r">3.72</td><td class="r">12.8</td><td class="r">3</td><td class="r">26</td><td class="r">10.4</td><td>Moderate</td></tr>
+<tr><td>Humid-wet</td><td>All four crops</td><td class="r">1.15-1.20</td><td class="r">3.13</td><td class="r">10.8-11.3</td><td class="r">30</td><td class="r">35 / 85</td><td class="r">0.0</td><td>Low</td></tr>
+</table>
+
+<p>Latitude enters only through R<sub>a</sub>, but its effect is large. For the same mild temperature record, mean ET<sub>0</sub> ranged from 5.81 mm/d at 45 degrees south to 0.29 mm/d at 60 degrees north in December, and a 15-degree latitude error near the tropics changed ET<sub>0</sub> by 25 to 30 %. {fig:compl} shows the stated uncertainty as inputs were removed. With a soil sensor and a known latitude it rose from 25 % with seven days of temperature to 55 % with none; without them it started at 39 % and reached 59 %.</p>
+
+<figure id="fig-compl" class="wide"><img src="figs/completeness.svg" style="width:66%"><figcaption>Stated uncertainty of the irrigation estimate as days of temperature data are removed, with and without a soil sensor and a known latitude.</figcaption></figure>
+
+<h2>Pest risk</h2>
+
+<p>In the hot-dry and mild weeks the rice model reported low risk for all three problems. In the humid-wet week it reported high risk for planthopper (0.89) and blast (1.00) and moderate risk for sheath blight (0.49), whose window needs temperatures that the scenario's 26 C mean seldom reached. To see the full response surface we held 70 constant conditions (16 to 34 C, 70 to 100 % RH) for 168 hours ({fig:pestgrid}). The map shows the rule windows directly and makes two properties visible: the rules have hard edges, so 87 % humidity gives no blast risk while 88 % gives the maximum, and the windows overlap, so a warm, saturated week raises all three at once.</p>
+
+<figure id="fig-pestgrid" class="wide"><img src="figs/pest_grid.svg" style="width:86%"><figcaption>Risk scores of the three rice rules for constant temperature and humidity held for 168 hours. Grid steps are 2 C and 5 % RH.</figcaption></figure>
+
+<h2>Image measurement</h2>
+
+<p>Canopy images (500 by 500 pixels) had 20 to 220 elliptical leaves over brown, grey or dark wet soil, with texture noise and an illumination factor from 0.6 to 1.2; true cover ranged from 9.4 to 74.1 %. In the uniform variant all leaves had one green. In the hard variant leaves were pale, medium or dark, a quarter were shaded to 45 % brightness and about a third carried a specular highlight. Each variant had 144 images. With uniform leaves the mean absolute cover error was 0.03 percentage points (largest 0.11) at every soil and light level ({fig:cover}). With the hard variant cover was underestimated by 0.73 points on average (largest 1.74), slightly more in brighter light. The cause is glare: pixels blended towards white lose saturation and fail the vegetation test. Shaded leaves were still detected because ExG is a ratio.</p>
+
+<figure id="fig-cover" class="wide"><img src="figs/cover_error.svg" style="width:66%"><figcaption>Canopy cover error (estimated minus true) against illumination, for uniform leaves and for leaves with mixed tones, shadow and glare.</figcaption></figure>
+
+<p>The same ratio argument explains {fig:index}. Between illumination factors 0.6 and 1.2, g, ExG and VARI changed by no more than 0.1 %, while DGCI changed by +10.9 % and -6.0 %, because it contains the HSV value term directly. On 28 leaf images with known yellow (0 to 40 %) and brown (0 to 20 %) shares, the largest share error was 0.11 percentage points, so the hue classification itself adds little error when colours are distinct.</p>
+
+<figure id="fig-index" class="wide"><img src="figs/index_light.svg" style="width:66%"><figcaption>Colour indices relative to their value at illumination 1.0, uniform canopy over brown soil. g, ExG and VARI coincide.</figcaption></figure>
+
+<p>Grain images had 25 to 300 light grains of about 12 by 7 pixels on a dark tray, placed at random so that they could touch and overlap, at 400 and 1,000 pixels square, five images per condition. {tab:grains} shows that the count was within 1 % up to 50 grains and drifted down as density rose. At 300 grains the small images had only 195 separate components; the median-size split recovered most merged grains but not all, because overlapping grains show less area than they cover.</p>
+
+<table id="tab-grains">
+<caption>Grain counting (mean of five images per row).</caption>
+<tr><th class="r">True</th><th class="r">Blobs, 400 px</th><th class="r">Error, 400 px</th><th class="r">Error, 1000 px</th></tr>
+<tr><td class="r">25</td><td class="r">23.6</td><td class="r">-0.8 %</td><td class="r">-0.8 %</td></tr>
+<tr><td class="r">50</td><td class="r">46.4</td><td class="r">-0.8 %</td><td class="r">-0.4 %</td></tr>
+<tr><td class="r">100</td><td class="r">89.4</td><td class="r">-3.0 %</td><td class="r">-2.6 %</td></tr>
+<tr><td class="r">150</td><td class="r">123.0</td><td class="r">-3.1 %</td><td class="r">-3.9 %</td></tr>
+<tr><td class="r">200</td><td class="r">149.8</td><td class="r">-5.3 %</td><td class="r">-5.7 %</td></tr>
+<tr><td class="r">300</td><td class="r">195.4</td><td class="r">-10.4 %</td><td class="r">-7.7 %</td></tr>
+</table>
+
+<p>Because colour analysis samples a bounded grid, its time does not grow with photo size: 2.0 ms for a 12-megapixel image on the desktop JVM. Grain counting took a median of 6.4 ms.</p>
+
+<h2>Field area</h2>
+
+<p>We generated 100 squares and irregular hexagons with sides from 30 m to 3.2 km at latitudes 0 to 60 degrees using Karney's geodesic solution {cite:karney2013}, and compared the app's area with the geodesic area on the WGS 84 ellipsoid. The error depended almost only on latitude ({fig:area}), from +0.45 % at the equator to -0.56 % at 60 degrees, and varied by at most 0.001 percentage points across size and shape within a latitude. It therefore comes from the single mean radius, not the projection. For comparison, simulated independent GPS errors of 3 m on each corner of a one-hectare square gave an area standard deviation of 4.2 %.</p>
+
+<figure id="fig-area" class="wide"><img src="figs/area_error.svg" style="width:66%"><figcaption>Error of the app's polygon area relative to the WGS 84 geodesic area, by latitude (100 polygons).</figcaption></figure>
+
+<h2>Retrieval assistant</h2>
+
+<p>The question set has 74 questions: three for each of the 18 articles in the seeded knowledge base, phrased as a farmer might ask them, and 20 questions the knowledge base cannot answer. We wrote the questions from the article topics before running the assistant and did not change its settings afterwards. {tab:retrieval} shows the outcomes. The assistant answered 51 of 54 answerable questions and named the expected article first in 48 (88.9 % of answerable questions, 94.1 % of those answered); in the other three it cited the expected article second. It declined 16 of 20 unanswerable questions. Counting a correct first source or a correct refusal as success, it behaved correctly on 64 of 74 questions (86.5 %).</p>
+
+<table id="tab-retrieval">
+<caption>Outcomes of the assistant on 74 questions.</caption>
+<tr><th>Outcome</th><th class="r">Answerable</th><th class="r">Not answerable</th></tr>
+<tr><td>Expected article cited first</td><td class="r">48</td><td class="r">-</td></tr>
+<tr><td>Expected article cited second</td><td class="r">3</td><td class="r">-</td></tr>
+<tr><td>Answered, should have declined</td><td class="r">-</td><td class="r">4</td></tr>
+<tr><td>Declined</td><td class="r">3</td><td class="r">16</td></tr>
+<tr><td>Total</td><td class="r">54</td><td class="r">20</td></tr>
+</table>
+
+<p>The errors have three causes. All four false answers came from substring matching of short terms: "plan" in a business-plan question matched "planthopper" and "planting". Two of the three wrongly declined questions failed on the stemmer ("pods" is too short to be stemmed; "tomatoes" became "tomatoe"), and the third on vocabulary mismatch between "scout ... spray" and the article's wording. The three second-place citations involved overlapping topics. The follow-up rule worked: "how do I control it?" alone was declined, and after a question about brown planthopper it was answered from the planthopper article. The median time per question was 5.1 ms on both runtimes, with a 95th percentile of 7.0 ms on Android.</p>
+
+<h2>System measurements</h2>
+
+<p>The release APK is 879,919 bytes without code shrinking, of which 526,104 bytes are bytecode and 533,053 bytes are 41 bundled photographs. All 39 unit tests pass. Over eight cold starts on the emulator, time to first frame ranged from 1,549 to 2,051 ms (median 1,641 ms), including database opening and first-run seeding. Memory after start was 61.7 MiB (PSS), and after test use the database occupied 424 KiB and app files 2,552 KiB. The app holds location, Bluetooth and package-install permissions, and no Internet permission.</p>

@@ -1,0 +1,8 @@
+crypto	ECDSA P-256 sign (700 B)	5.1187
+crypto	ECDSA P-256 verify (700 B)	4.8727	true
+crypto	PBKDF2-HMAC-SHA256, 60 000 iterations	237.7024
+crypto	AES-256-GCM encrypt 1 MiB	63.0636	15.8570
+crypto	AES-256-GCM encrypt 16 MiB	35.2101	454.4151
+crypto	AES-256-GCM encrypt 64 MiB	115.2125	555.4953
+crypto	ECIES seal (P-256 ECDH + AES-GCM, 4 KiB)	9.0257
+crypto	SHA-256 of 1 MiB (file check)	8.3434	119.8549

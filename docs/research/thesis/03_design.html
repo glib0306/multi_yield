@@ -1,0 +1,88 @@
+<h1>Research Design and Requirements</h1>
+
+<p>This chapter explains how the research was carried out, who the system is for, what it was required to do and how each research question is evaluated. The requirements come from a software requirements specification (SRS) that was written before implementation and refined as the work progressed.</p>
+
+<h2>Design science approach</h2>
+
+<p>Design science research produces knowledge by building an artefact that addresses a relevant problem and evaluating it rigorously {cite:hevner2004}. {citet:peffers2007} describe the process in six activities: identify the problem, define the objectives of a solution, design and develop, demonstrate, evaluate, and communicate. The thesis follows those activities. Chapters 1 and 2 identify the problem and the gaps. This chapter defines the objectives as requirements. Chapters 4 to 8 describe the design, and Chapter 9 the demonstration and evaluation. The thesis itself and the companion journal article are the communication.</p>
+
+<p>The work proceeded in increments, each ending with a running build on an emulator. Early increments delivered the data model, the screens and the seeded sample content. Later increments added the signed package formats, licensing, the sensor link, image measurement and the assistant. A final hardening increment came from a structured code review of the trust layer. Its findings included a relabelling attack on package types, restores that could reinstate revoked keys, and a clock-tamper false alarm after restore. All findings were fixed and re-tested before the evaluation reported here ({sec:review} describes them).</p>
+
+<h2>Stakeholders and usage context</h2>
+
+<p>Three groups use the system. <b>Farmers</b> use the phone app to read crop guides, record fields and activities, take measurements, view forecasts and ask questions. Many have limited formal education and use the app in the field, often in bright sunlight with one hand free. <b>Extension officers</b> visit farmers, help with installation and licensing, carry files between the institute and the phone, and explain the advice. <b>The institute</b>, an agricultural research or extension body, produces content, issues licences and answers expert questions. Its staff work on an ordinary desktop computer that need not be connected to the Internet either.</p>
+
+<p>The usage context shapes several requirements. Files may pass through several hands and devices before they reach a phone, so integrity cannot depend on who carried them. A farmer may not open the app for weeks, so any content and licence must remain valid without contact. The phone may be shared or lost, so backups must be encrypted. And because farmers act on the advice, the app must be clear about what is measured, what is estimated and what is unknown.</p>
+
+<h2>Platform constraints</h2>
+
+<p>{tab:constraints} lists the constraints that bound the design. The decision to request no Internet permission is the defining one: Android enforces it, so the app cannot send data anywhere even if a component misbehaves. The decision to use no third-party libraries keeps the APK small, avoids supply-chain risk and makes the whole code base reviewable, at the cost of implementing a QR codec, charts and the UI toolkit by hand.</p>
+
+<table id="tab-constraints">
+<caption>Platform and engineering constraints of HYF.</caption>
+<tr><th style="width:30%">Constraint</th><th>Value and consequence</th></tr>
+<tr><td>Network access</td><td>No <code>INTERNET</code> permission. All exchange uses files; trust must come from signatures (OFF-01, OFF-03).</td></tr>
+<tr><td>Minimum Android version</td><td>API 26 (Android 8.0); target and compile SDK 28. Covers phones from 2017 onwards.</td></tr>
+<tr><td>Language and libraries</td><td>Java 8 language level, Android framework only. No AndroidX, no third-party code in the APK.</td></tr>
+<tr><td>Storage</td><td>SQLite with FTS4 for all records and content; app-private files for books, maps, models and photos.</td></tr>
+<tr><td>Permissions</td><td>Fine location (GPS survey), Bluetooth (sensor link), request-install-packages (verified updates). Camera via the system camera app.</td></tr>
+<tr><td>Build toolchain</td><td>Gradle 5.4.1, Android Gradle Plugin 3.4.0, build tools 28.0.3; release signing from a git-ignored properties file.</td></tr>
+<tr><td>Institute tools</td><td>Any JDK 11 or newer for HyfSigner; the Licence QR Generator ships with its own Java runtime and a Windows launcher.</td></tr>
+</table>
+
+<h2>Functional requirements</h2>
+
+<p>The SRS groups requirements by module. {tab:reqs} summarises the groups and the identifiers that are referenced in the source code, which gives a direct trace from requirement to implementation. Appendix A lists each identifier with the classes that implement it.</p>
+
+<table id="tab-reqs">
+<caption>Requirement groups and the identifiers traced in the code.</caption>
+<tr><th style="width:21%">Group</th><th style="width:26%">Identifiers</th><th>Summary</th></tr>
+<tr><td>Offline operation</td><td>OFF-01, OFF-03</td><td>Work with no network; all transfer by file, with provenance.</td></tr>
+<tr><td>User interface</td><td>UI-01 to UI-07</td><td>Splash, home with guide bar and carousel, six-module grid, drawer, bottom navigation, themes, notices.</td></tr>
+<tr><td>Account and licence</td><td>ACC-01, ACC-03, LIC-01 to LIC-04</td><td>Installation ID, camera support, signed installation-bound licences, QR delivery, credit vouchers, clock-rollback detection.</td></tr>
+<tr><td>Security</td><td>SEC-01 to SEC-03</td><td>Password hashing, Keystore use, key rotation and revocation, verification keys only on the phone.</td></tr>
+<tr><td>Packages and data</td><td>PKG-01 to PKG-03, DATA-01, DATA-02</td><td>Signed institutional packages, path and size validation, verified app updates, revision metadata, restore points and encrypted backup.</td></tr>
+<tr><td>Forecasts</td><td>FOR-01 to FOR-03</td><td>Imported forecasts kept apart from local estimates; local crop stage, pest risk and irrigation need with model version and uncertainty.</td></tr>
+<tr><td>Measurement</td><td>MEAS-01 to MEAS-05</td><td>Field readings, image measurements, light sensor, GPS area, calibrated length; RGB indices never labelled NDVI.</td></tr>
+<tr><td>Assistant and experts</td><td>AI-01 to AI-03, EXP-01, EXP-03</td><td>Local cited retrieval, installed model report, sealed expert questions and signed answers.</td></tr>
+<tr><td>Farm map and sensors</td><td>GIS-01, HW-01, HW-02</td><td>Offline georeferenced map, live Bluetooth or USB serial link, sensor calibration entries.</td></tr>
+<tr><td>Materials and library</td><td>MAT-01 to MAT-03, LIB-01</td><td>Approved catalogue, product registration, purchase requests, book and magazine library.</td></tr>
+<tr><td>Non-functional</td><td>NFR-03, NFR-04</td><td>Long operations off the main thread with progress; atomic imports.</td></tr>
+</table>
+
+<h2>Non-functional requirements and design principles</h2>
+
+<p>Four principles guided decisions that the requirements did not settle. Together they form the design stance that the evaluation tests.</p>
+
+<p><b>Verify, then write, then record.</b> No imported file changes anything until its signature, type, revocation status and embedded file hashes have been checked. Every change is applied in one database transaction, after a restore point has been saved, and is written to an audit log. A failure at any step leaves the phone as it was.</p>
+
+<p><b>State limits openly.</b> Every computed estimate carries the name and version of the model that produced it, a completeness score for its inputs and an uncertainty figure. Imported forecasts are labelled with their source and issue date and kept separate from local estimates. Image indices from ordinary RGB photos are never called NDVI (MEAS-05), and image results are labelled experimental.</p>
+
+<p><b>Prefer refusal to a guess.</b> When the assistant finds too little evidence, it says so and points to the expert service. When a calibration is invalid, the measurement is rejected. When a licence image is damaged, the decoder refuses it instead of repairing it.</p>
+
+<p><b>Keep security state monotonic.</b> Licences, trusted keys, revocations, credit and the audit log only move forward. No user action inside the app, including restoring a backup, can bring back a revoked key or refund spent credit.</p>
+
+<h2>Threats considered</h2>
+
+<p>The threat model is stated in full in {sec:threat}. In brief, the attacker can read, copy, modify, replay, delay and withhold any file in transit, can supply files of their own making, and can change the phone's clock and the app's settings file if the device is rooted. The attacker cannot obtain the institute's private keys. Physical extraction of keys from a phone's secure hardware, and a fully compromised operating system, are out of scope, as the SRS notes for offline licence expiry (LIC-04).</p>
+
+<h2>Evaluation framework</h2>
+
+<p>Each research question is evaluated by one or more experiments, listed in {tab:evalmap}. Wherever possible, an experiment compares the application's own code with an independent reference: SQLite for full-text search, the ISO capacity table for QR, synthetic ground truth for images and Karney's geodesic algorithm for areas. Where no external reference exists, as for the pest rules, the experiment characterises the behaviour across a controlled range of inputs.</p>
+
+<table id="tab-evalmap">
+<caption>Mapping of research questions to experiments.</caption>
+<tr><th style="width:9%">RQ</th><th style="width:30%">Experiment</th><th>Reference or method</th></tr>
+<tr><td>RQ1</td><td>E1 Trust-layer functional tests</td><td>Valid, tampered, relabelled, revoked and replayed inputs on the emulator; unit tests</td></tr>
+<tr><td>RQ1</td><td>E2 Backup, restore and rollback</td><td>End-to-end on the emulator, inspecting the database before and after</td></tr>
+<tr><td>RQ1</td><td>E3 QR codec</td><td>ISO/IEC 18004 capacities; 2,800 corrupted codes; timing on two runtimes</td></tr>
+<tr><td>RQ1</td><td>E4 Cryptographic cost</td><td>Timing of the app's primitives with the app's parameters on two runtimes</td></tr>
+<tr><td>RQ2</td><td>E5 Irrigation model</td><td>Three weather scenarios, four crops; latitude, completeness and Tmean sensitivity</td></tr>
+<tr><td>RQ2</td><td>E6 Pest risk rules</td><td>Scenarios and a full temperature by humidity grid</td></tr>
+<tr><td>RQ3</td><td>E7 Image measurement</td><td>Synthetic images with known cover, symptom share and grain count</td></tr>
+<tr><td>RQ3</td><td>E8 Field area</td><td>WGS 84 geodesic area {cite:karney2013} for 100 polygons</td></tr>
+<tr><td>RQ4</td><td>E9 Retrieval assistant</td><td>74 questions; FTS4 equivalence check against SQLite</td></tr>
+<tr><td>All</td><td>E10 System measurements</td><td>APK composition, cold start, memory and storage on Android 14</td></tr>
+</table>
+
+<p>The order of experiments in Chapter 9 follows this table. The next chapter turns from the research design to the artefact itself.</p>

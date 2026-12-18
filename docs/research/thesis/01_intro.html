@@ -1,0 +1,53 @@
+<h1>Introduction</h1>
+
+<p>A farmer who notices spindle-shaped grey lesions on rice leaves has a few days to act before blast spreads to the panicle. The knowledge needed to recognise the disease, judge the weather risk and choose a registered fungicide exists, but it sits with extension officers, research institutes and printed manuals. Mobile phones were expected to close this gap, and in many places they have. Yet the services that reach farmers through phones almost always assume a live network: a cloud back end answers questions, a server checks licences, an app store delivers updates, and a remote database keeps the farmer's records. Where the network is weak, those assumptions fail quietly. The app shows a spinner, the licence check blocks the screen, or the farmer simply stops using it.</p>
+
+<p>This thesis starts from the opposite assumption. It takes the phone as the only computer the farmer has and treats the network as absent, not merely slow. Everything the farmer needs at the moment of a decision must already be on the phone, and everything that arrives later must come as a file that can be checked without asking anyone. The practical question is whether such an application can still be useful and trustworthy. The research question is what that design costs, and where its accuracy and security limits lie.</p>
+
+<h2>Motivation</h2>
+
+<p>According to {citet:lowder2016}, there are more than 570 million farms in the world and most of them are smaller than two hectares. Smallholders grow a large share of the food eaten in low- and middle-income countries, and their yields often trail what the same land could produce with timely advice on water, nutrients and crop protection. Reviews of mobile advisory services by {citet:aker2011} and {citet:baumuller2018} found that phones lower the cost of reaching farmers, while the evidence on yield effects is mixed and depends heavily on content quality and trust. {citet:fabregas2019} reached a similar conclusion for digital advice in general: it is cheap to scale, but its value depends on whether farmers act on it, which in turn depends on relevance and credibility.</p>
+
+<p>Connectivity is the other half of the problem. The International Telecommunication Union reported that about a third of the world's population, roughly 2.6 billion people, were still offline in 2023 {cite:itu2023}, and rural areas are overrepresented in that group. Even where a signal exists, data bundles cost money that a farmer may not spend on an app, and coverage inside a field or a valley is often worse than the map suggests. A design that degrades gracefully when the network is missing is helpful. A design that never needs the network removes a whole class of failures.</p>
+
+<p>Taking the network away creates its own difficulties, and these motivate most of the technical work in this thesis. Without a server, the app cannot ask whether a licence is valid, whether a content package came from the institute, or whether a key has been withdrawn. It cannot rely on a trusted clock. It cannot send a question to an expert and wait for the answer. Each of these functions has to be redesigned so that it works with files moving by hand, possibly through untrusted intermediaries, possibly weeks late.</p>
+
+<h2>Problem statement</h2>
+
+<p>The problem addressed here is how to deliver agricultural decision support to farmers on ordinary Android phones with no network access, in a way that keeps the advice honest about its uncertainty and keeps the content, licences and records resistant to tampering. "Ordinary" matters. The target devices are mid-range phones running Android 8 (API level 26) or later, with a camera, GPS and sometimes an ambient light sensor, but without special hardware. "Honest" means that every estimate states what it is based on, how complete its inputs were and how uncertain it is, and that the software declines to answer when the evidence is weak. "Resistant to tampering" means that a person who controls the files moving between the institute and the phone cannot forge content or licences, cannot replay a revoked item and cannot undo a security decision by restoring an old backup.</p>
+
+<p>Two kinds of existing work touch this problem without solving it. Agricultural information systems and precision-farming platforms reviewed by {citet:zhang2002} and {citet:wolfert2017} provide rich models but assume connected infrastructure and professional operators. Offline-capable mobile apps exist, but they rarely treat the update channel as hostile, and their licensing typically depends on an online store. The "local-first" software movement described by {citet:kleppmann2019} argues for keeping the primary copy of data on the user's device, which fits this setting well, yet its concern is collaboration and ownership more than trust in content issued by an authority.</p>
+
+<h2>Research questions</h2>
+
+<p>The thesis is organised around four research questions.</p>
+
+<p class="rq"><b>RQ1.</b> How can an application with no network access establish and maintain trust in the content, licences, answers and keys it receives, when all of them arrive as files through channels it does not control?</p>
+<p class="rq"><b>RQ2.</b> Which agronomic decision models can run entirely on a phone using only local sensor data and imported forecasts, and how should their outputs express input completeness and uncertainty?</p>
+<p class="rq"><b>RQ3.</b> How accurate are simple, dependency-free image and geometry measurements on a phone, and under which conditions do they fail?</p>
+<p class="rq"><b>RQ4.</b> Can an offline assistant answer farmers' questions from a small local knowledge base with acceptable precision, and can it reliably decline questions it cannot answer?</p>
+
+<p>RQ1 is the main question. The other three ask whether the trusted container built for RQ1 can hold useful content, and they also test a principle that runs through the whole design: that offline advice should show its limits openly.</p>
+
+<h2>Approach</h2>
+
+<p>I followed a design science approach {cite:hevner2004,peffers2007}. The artefact is the High-Yield Farming (HYF) system: an Android application of about 12,400 lines of Java, a command-line signing tool for the institute (HyfSigner), and a desktop program that issues licences as QR images. The application was built from a software requirements specification, and 45 of its requirement identifiers are traced directly in the source code (Appendix A). It has 39 unit tests and was checked screen by screen on an Android 14 emulator.</p>
+
+<p>The evaluation has two parts. The first is functional: each trust mechanism was exercised with valid, tampered, relabelled, revoked and replayed inputs, and backup, restore and rollback were run end to end on the emulator. The second is quantitative. I wrote an evaluation harness that compiles the application's own model classes, without modification, together with small stand-ins for the Android classes they use. It runs on a desktop Java virtual machine and, converted to Android bytecode, on the Android runtime. With it I measured the retrieval assistant on a question set, the irrigation and pest models under controlled weather scenarios, the image measurements on synthetic images with known ground truth, the QR codec, the cryptographic operations and the field-area formula against a geodesic reference. All data and scripts are part of the repository.</p>
+
+<p>The thesis does not include a field trial with farmers. I state this plainly here because it bounds every claim that follows: the results show what the software does under controlled conditions, not what it changes on a farm. Chapter 11 sets out a protocol for the trial that should come next.</p>
+
+<h2>Contributions</h2>
+
+<p>The thesis makes the following contributions.</p>
+<ol>
+<li><b>A file-based chain of trust for disconnected apps.</b> A signed envelope format with key identifiers, type binding inside the signed payload, signed key rotation and revocation, single-transaction import with automatic restore points, and a restore procedure that returns data to an earlier state without restoring old security state (Chapter 5).</li>
+<li><b>Offline licensing through a printed or displayed image.</b> Installation-bound licences carried in a QR code inside a 1-bit bitmap, decoded on the phone by a small decoder that refuses any code whose error-correction words disagree, combined with Keystore-sealed clock-rollback detection (Chapter 5).</li>
+<li><b>Uncertainty-aware local decision models.</b> An FAO-56 irrigation water balance, crop-stage and rule-based pest-risk models that report input completeness and uncertainty with every output (Chapter 6), and dependency-free image measurements (Chapter 7).</li>
+<li><b>An abstaining retrieval assistant.</b> A question-answering component that cites its sources and declines weakly supported questions, together with an error analysis of where it fails (Chapter 8).</li>
+<li><b>A reproducible evaluation method</b> that runs unmodified application code on two runtimes and compares it with independent references, with all data published (Chapter 9, Appendix D).</li>
+</ol>
+
+<h2>Structure of the thesis</h2>
+
+<p>Chapter 2 reviews the relevant work on digital agricultural extension, offline and local-first software, agronomic models, image-based plant measurement, question answering and software protection. Chapter 3 describes the research design and the requirements. Chapter 4 presents the architecture and implementation. Chapters 5 to 8 each describe one part of the system in depth: the chain of trust, the agronomic models, field measurement and the assistant. Chapter 9 reports the evaluation, Chapter 10 discusses what the results mean and where they are weak, and Chapter 11 concludes with future work. The appendices hold the requirement traceability, file formats, sensor protocol, reproduction instructions and the question set.</p>

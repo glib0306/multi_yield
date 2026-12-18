@@ -1,0 +1,35 @@
+<div class="front">
+<div class="journal"><span>Research paper</span><span class="ph">[Target journal, e.g. Computers and Electronics in Agriculture]</span></div>
+<div class="ptitle">Offline-first agricultural decision support on commodity Android phones: a file-based chain of trust with uncertainty-aware local models</div>
+<div class="authors"><span class="ph">[First Author]</span><sup>a,*</sup>, <span class="ph">[Second Author]</span><sup>a</sup></div>
+<div class="affil"><sup>a</sup> <span class="ph">[Department, University, City, Country]</span><br><sup>*</sup> Corresponding author. E-mail address: <span class="ph">[corresponding e-mail]</span></div>
+
+<div class="abox">
+<div class="side">
+<b>Article info</b>
+<div>Manuscript version: December 2026</div>
+<div style="margin-top:6pt"><b>Keywords</b></div>
+<div>Offline mobile agriculture</div>
+<div>Smallholder decision support</div>
+<div>Digital signatures</div>
+<div>Offline licensing</div>
+<div>FAO-56 evapotranspiration</div>
+<div>Image-based plant phenotyping</div>
+<div>Abstaining question answering</div>
+<div style="margin-top:6pt"><b>Highlights</b></div>
+<ul class="hl">
+<li>An Android advisory app that never needs a network, at 860 KiB.</li>
+<li>Content, licences and answers arrive as signed files; restore never rolls security back.</li>
+<li>No corrupted QR licence out of 2,800 decoded to wrong text.</li>
+<li>Irrigation and pest models state input completeness and uncertainty.</li>
+<li>Local assistant: 94.1 % precision when answering, 80 % of off-topic questions declined.</li>
+</ul>
+</div>
+<div class="main">
+<b class="h">Abstract</b>
+<p>Mobile advisory services for smallholder farmers usually assume a working network for content, licensing and expert answers, an assumption that fails for a large share of rural users. We present High-Yield Farming (HYF), an Android application that runs entirely offline on commodity phones (Android 8 or later) and receives everything from outside, including knowledge packages, maps, licences, credit, expert answers and software updates, as files that the phone verifies itself. The design combines a signed envelope with type binding, key rotation and revocation, installation-bound licences carried in QR images that are decoded by a strict decoder, a sealed clock against rollback, encrypted questions to experts, and a restore procedure that returns farm data to an earlier state without restoring old security state. On top of this trust layer the app runs an FAO-56 irrigation balance, rule-based rice pest risk, colour-index image measurement, field area from GPS and a retrieval assistant that cites its sources and declines weakly supported questions. Every model output reports its input completeness and uncertainty.</p>
+<p>We evaluated the unmodified application code on a desktop JVM and on the Android runtime. All functional trust tests passed, and none of 2,800 corrupted QR codes decoded to wrong text. Signature verification took 0.47 ms on the Android runtime. The irrigation model ranked weather scenarios correctly and raised its stated uncertainty from 25 % to 59 % as inputs were removed. Canopy cover was within 0.11 percentage points on clean synthetic images and biased by -0.73 points with glare and shadow. The assistant named the correct source first for 88.9 % of answerable questions and declined 80 % of unanswerable ones in about 5 ms. The results show that a disconnected phone can carry a complete, verifiable advisory service; field validation with farmers remains to be done.</p>
+</div>
+</div>
+</div>
+<div class="cols">

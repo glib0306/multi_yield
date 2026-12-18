@@ -1,0 +1,98 @@
+<h1>Agronomic Decision Models</h1>
+
+<p>The second research question asks which decision models can run entirely on the phone and how their outputs should express what they do not know. HYF runs three local models: a crop-stage calendar, an irrigation water balance and rule-based rice pest risk. It also displays forecasts imported from the institute, which it keeps visibly apart from its own estimates (FOR-01, FOR-03). This chapter describes the models and the way their results are reported.</p>
+
+<h2>Principles for local estimates</h2>
+
+<p>A local model on a phone works with whatever data happens to be there: a week of hourly readings from one sensor node, or two days, or none; a soil moisture probe, or not; the field's latitude from GPS, or a default. The models in HYF therefore return a structured result rather than a single number. Each result carries the model's name and version (for example <i>HYF-Irrigation 0.1</i>), the inputs actually used, a completeness score between 0 and 1, and an uncertainty in percent. The screen shows all of these next to the estimate, along with the advice in plain words. Local estimates are labelled as estimates, and they never overwrite or blend with an imported forecast. This matters because a farmer can reasonably trust an institute forecast more than a phone's calculation, and should be able to see which is which.</p>
+
+<h2>Crop stage</h2>
+
+<p>The stage model (<i>HYF-Stage 0.1</i>) is a crop calendar. Given the planting date, it computes days after planting (DAP) and looks up the stage whose start day is the largest not exceeding DAP. {tab:stages} lists the calendars for the four crops in the seeded content, plus a generic three-stage calendar for other crops. The calendars are typical values for tropical lowland conditions and should be replaced by the institute with local varietal data; they can be delivered in a knowledge package. Stage estimates are shown with a tolerance of plus or minus seven days because temperature, variety and transplanting shock shift the real stages.</p>
+
+<table id="tab-stages">
+<caption>Crop calendars used by the stage model (days after planting at which each stage starts).</caption>
+<tr><th>Crop</th><th>Stages and start day</th><th class="r">Season length</th></tr>
+<tr><td>Rice</td><td>Planting 0, Tillering 15, Panicle 45, Heading 75, Maturity 105</td><td class="r">132 d</td></tr>
+<tr><td>Maize</td><td>Emergence 0, Vegetative 10, Tasseling 58, Silking 65, Maturity 100</td><td class="r">120 d</td></tr>
+<tr><td>Soybean</td><td>Emergence 0, Vegetative 10, Flowering 40, Pod fill 65, Maturity 95</td><td class="r">110 d</td></tr>
+<tr><td>Wheat</td><td>Emergence 0, Tillering 20, Jointing 50, Heading 80, Maturity 110</td><td class="r">130 d</td></tr>
+<tr><td>Other</td><td>Establish 0, Growth 15, Harvest 65</td><td class="r">75 d</td></tr>
+</table>
+
+<h2>Irrigation water balance</h2>
+
+<p>The irrigation model (<i>HYF-Irrigation 0.1</i>) estimates how much water a field needs over the next three days, following the FAO-56 single crop coefficient approach {cite:allen1998}. {fig:irrig} outlines the steps.</p>
+
+<figure id="fig-irrig" data-short="Steps of the irrigation model"><img src="figs/irrigation.svg" style="width:100%"><figcaption>Steps of the irrigation model, from hourly sensor readings to advice with a stated uncertainty.</figcaption></figure>
+
+<h3>Reference evapotranspiration</h3>
+
+<p>The model groups the last seven days of the field sensor's readings by calendar day and takes each day's maximum, minimum and mean temperature. Days whose temperature range is below 0.5 degrees are skipped as likely sensor faults. For each remaining day it computes ET0 with the Hargreaves equation {cite:hargreaves1985} in the form given by FAO-56:</p>
+
+<div class="eq"><span class="f">ET<sub>0</sub> = 0.0023 (T<sub>mean</sub> + 17.8) (T<sub>max</sub> - T<sub>min</sub>)<sup>0.5</sup> R<sub>a</sub></span><span class="n">(6.1)</span></div>
+
+<p>where temperatures are in degrees Celsius and R<sub>a</sub>, the extraterrestrial radiation, is expressed as an equivalent evaporation in mm per day. R<sub>a</sub> follows FAO-56 equation 21 from the latitude &phi; and day of year J:</p>
+
+<div class="eq"><span class="f">R<sub>a</sub> = (24 &middot; 60 / &pi;) G<sub>sc</sub> d<sub>r</sub> [&omega;<sub>s</sub> sin&phi; sin&delta; + cos&phi; cos&delta; sin&omega;<sub>s</sub>] / 2.45</span><span class="n">(6.2)</span></div>
+
+<p>with the solar constant G<sub>sc</sub> = 0.0820 MJ m<sup>-2</sup> min<sup>-1</sup>, the inverse relative Earth-Sun distance d<sub>r</sub> = 1 + 0.033 cos(2&pi;J/365), the solar declination &delta; = 0.409 sin(2&pi;J/365 - 1.39) and the sunset hour angle &omega;<sub>s</sub> = arccos(-tan&phi; tan&delta;). The argument of the arccosine is clamped to [-1, 1] so that polar day and night are handled, and the division by the latent heat of vaporisation (2.45 MJ kg<sup>-1</sup>) converts energy to millimetres of water. A unit test checks this implementation against FAO-56 Example 8 (20 degrees south, 3 September), for which the published value is 32.2 MJ m<sup>-2</sup> day<sup>-1</sup>.</p>
+
+<p>The daily values are averaged to a mean ET0 for the week. If no usable day exists, the model falls back to 4 mm per day, a typical warm-season value, and its completeness score drops accordingly. One small deviation from FAO-56 should be noted: the app takes T<sub>mean</sub> as the mean of all hourly readings in the day, whereas FAO-56 defines it as the average of the daily maximum and minimum. Chapter 9 shows that the difference in ET0 is below 0.4 % in the tested scenarios.</p>
+
+<h3>Crop coefficient</h3>
+
+<p>Crop evapotranspiration is ET<sub>c</sub> = K<sub>c</sub> ET<sub>0</sub>. The model uses FAO-56 single coefficients for the initial, mid-season and late stages ({tab:kc}) and interpolates between them over the fraction of the season f = DAP / season length:</p>
+
+<div class="eq"><span class="f">K<sub>c</sub>(f) = K<sub>ini</sub> for f &lt; 0.15; linear to K<sub>mid</sub> for 0.15 &le; f &lt; 0.35; K<sub>mid</sub> for 0.35 &le; f &lt; 0.75; linear to K<sub>end</sub> for 0.75 &le; f &le; 1</span><span class="n">(6.3)</span></div>
+
+<p>After the season ends, K<sub>c</sub> is zero and the model reports that no crop water use is expected. A field without a planting date is treated the same way.</p>
+
+<table id="tab-kc">
+<caption>Single crop coefficients used by the irrigation model, after FAO-56.</caption>
+<tr><th>Crop</th><th class="r">K<sub>ini</sub></th><th class="r">K<sub>mid</sub></th><th class="r">K<sub>end</sub></th></tr>
+<tr><td>Rice (flooded)</td><td class="r">1.05</td><td class="r">1.20</td><td class="r">0.90</td></tr>
+<tr><td>Maize</td><td class="r">0.30</td><td class="r">1.20</td><td class="r">0.60</td></tr>
+<tr><td>Soybean</td><td class="r">0.40</td><td class="r">1.15</td><td class="r">0.50</td></tr>
+<tr><td>Wheat</td><td class="r">0.30</td><td class="r">1.15</td><td class="r">0.40</td></tr>
+<tr><td>Vegetables, tomato</td><td class="r">0.60</td><td class="r">1.10</td><td class="r">0.85</td></tr>
+<tr><td>Other crops</td><td class="r">0.50</td><td class="r">1.05</td><td class="r">0.80</td></tr>
+</table>
+
+<h3>Three-day need and soil correction</h3>
+
+<p>The projected crop water use over the next three days is 3 ET<sub>c</sub>. From it the model subtracts 80 % of the rain in the imported forecast for those days, treating the rest as runoff and interception:</p>
+
+<div class="eq"><span class="f">N<sub>3</sub> = max(0, 3 K<sub>c</sub> ET<sub>0</sub> - 0.8 P<sub>forecast,3</sub>)</span><span class="n">(6.4)</span></div>
+
+<p>If a soil moisture reading is available, it adjusts N<sub>3</sub>. For upland crops, moisture at or above 30 % volumetric water content reduces the need by 10 mm, and moisture below 20 % adds 15 mm as a refill allowance. Flooded rice uses 80 % and 60 % as thresholds and 25 mm as the refill, since the aim there is to keep standing water. The rain recorded over the past week is not subtracted again, on the reasoning that its effect is already in the soil moisture; it does count towards input completeness. The result is classified as low (under 5 mm), moderate (5 to 20 mm) or high (20 mm or more) and turned into advice. For upland crops, the advice gives the amount to apply and suggests early-morning irrigation. For rice, it tells the farmer how far to top up the paddy.</p>
+
+<h3>Completeness and uncertainty</h3>
+
+<p>The completeness score weights the inputs by how much they matter to the result:</p>
+
+<div class="eq"><span class="f">C = 0.50 min(7, d<sub>T</sub>)/7 + 0.25 s + 0.15 r + 0.10 l</span><span class="n">(6.5)</span></div>
+
+<p>where d<sub>T</sub> is the number of days with usable temperature data, s is 1 if a soil moisture reading exists, r is 1 if any rain data (measured or forecast) exists, and l is 1 if the latitude came from the field's GPS position rather than a default. The stated uncertainty is then</p>
+
+<div class="eq"><span class="f">U = 25 + 40 (1 - C) %</span><span class="n">(6.6)</span></div>
+
+<p>so it ranges from 25 % with complete inputs to 65 % with none. The 25 % floor is a conservative allowance for the error of a temperature-only method, an error that {citet:trajkovic2007} found to be larger in humid climates. The weights are a design judgement, not a fitted model. They make the uncertainty move in the right direction and by a plausible amount when inputs disappear, and they are shown to the user, so the judgement is open to inspection and can be recalibrated once field data exists.</p>
+
+<h2>Pest and disease risk</h2>
+
+<p>The pest model (<i>HYF-PestRisk 0.1</i>) estimates the risk of three rice problems from the last 168 hourly readings of a sensor. For each problem it counts the hours whose temperature and humidity fall in a window known to favour it, and maps the share of such hours to a score between 0 and 1 ({tab:pest}). Scores of 0.66 and above are reported as high, 0.33 and above as moderate, and the rest as low. Each result states the number of qualifying hours, the window and the mean temperature and humidity of the period, so the farmer can see why the level was given.</p>
+
+<table id="tab-pest">
+<caption>Weather rules of the rice pest and disease model. h is the share of the last 168 hours inside the window.</caption>
+<tr><th style="width:22%">Problem</th><th style="width:38%">Favourable window</th><th>Score (clamped to 0..1)</th></tr>
+<tr><td>Brown planthopper</td><td>25 to 32 C and RH at least 80 % (warm and humid)</td><td>0.15 + 1.2 h</td></tr>
+<tr><td>Rice blast</td><td>18 to 28 C and RH at least 88 % (leaf-wetness proxy)</td><td>0.05 + 2.2 h</td></tr>
+<tr><td>Sheath blight</td><td>At least 28 C and RH at least 85 % (hot and humid)</td><td>0.05 + 2.0 h</td></tr>
+</table>
+
+<p>The windows follow the general pattern of the infection models discussed in Chapter 2: blast needs long periods of near-saturated air at moderate temperatures {cite:calvero1996,magarey2005}, sheath blight favours hot humid canopies, and planthopper populations build up in warm humid weather. Relative humidity of 88 % or more is used as a proxy for leaf wetness because the sensor nodes do not measure wetness directly. With these slopes, the high level is reached when about 28 % of the week's hours qualify for blast, 31 % for sheath blight and 43 % for planthopper. As with the irrigation weights, these are transparent starting values that need calibration against local outbreak records before they can be relied on; the screen says so.</p>
+
+<h2>What the models do not do</h2>
+
+<p>None of the three models is a substitute for observation in the field. The stage model does not use temperature sums, so it cannot see a cold spell that delays heading. The irrigation model ignores soil type, root depth and the details of percolation in paddies. The pest model sees only the weather, not the presence of inoculum or insects. Each of these limits is stated in the app, and the advice always ends with a reminder to confirm in the field. Chapter 9 examines how the models respond to controlled changes in their inputs, and Chapter 10 returns to the question of calibration.</p>

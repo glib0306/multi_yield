@@ -30,3 +30,8 @@ QR/*.zip
 
 # Release signing details
 keystore.properties
+
+# Research document build artefacts
+docs/research/experiments/build/
+docs/research/*.build.html
+docs/research/__pycache__/

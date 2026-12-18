@@ -1,0 +1,32 @@
+qrcap	L	1	17
+qrcap	L	5	106
+qrcap	L	10	271
+qrcap	L	15	520
+qrcap	L	20	858
+qrcap	L	25	1273
+qrcap	L	30	1732
+qrcap	L	35	2303
+qrcap	L	40	2953
+qrcap	M	1	14
+qrcap	M	5	84
+qrcap	M	10	213
+qrcap	M	15	412
+qrcap	M	20	666
+qrcap	M	25	997
+qrcap	M	30	1370
+qrcap	M	35	1809
+qrcap	M	40	2331
+qrtime	100	5	37	1.4699	2.3913	1	0
+qrcorrupt	100	400	0	0
+qrtime	400	13	69	2.8996	3.0921	1	0
+qrcorrupt	400	400	0	0
+qrtime	800	20	97	4.8771	4.4003	1	0
+qrcorrupt	800	398	0	2
+qrtime	1200	25	117	6.9330	4.4596	1	0
+qrcorrupt	1200	399	0	1
+qrtime	1600	29	133	9.7428	4.2533	1	0
+qrcorrupt	1600	400	0	0
+qrtime	2000	33	149	12.7754	6.3352	1	0
+qrcorrupt	2000	399	0	1
+qrtime	2300	35	157	16.1890	7.4169	1	0
+qrcorrupt	2300	400	0	0

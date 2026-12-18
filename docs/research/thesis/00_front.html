@@ -1,0 +1,65 @@
+<section class="title-page">
+  <div class="uni"><span class="ph">[University name]</span></div>
+  <div class="dept"><span class="ph">[Faculty / Department]</span></div>
+  <div class="rule"></div>
+  <div class="t">Trustworthy Offline Decision Support for Smallholder Farming on Commodity Android Phones</div>
+  <div class="st">Design, implementation and evaluation of the High-Yield Farming system</div>
+  <div class="by">A thesis submitted for the degree of<br>Doctor of Philosophy<b><span class="ph">[Author name]</span></b></div>
+  <div class="deg">Supervisor: <span class="ph">[Supervisor name]</span><br>Co-supervisor: <span class="ph">[Co-supervisor name]</span></div>
+  <div class="when">December 2026</div>
+</section>
+
+<h1 class="front nonum">Declaration</h1>
+<p>I declare that this thesis is my own work and has not been submitted for any other degree or qualification. Where I have used the work of others, it is acknowledged in the text and listed in the references.</p>
+<p>The software described here (the High-Yield Farming Android application, the HyfSigner command-line tool, the Licence QR Generator and the evaluation harness) was developed with the assistance of an AI coding assistant (Claude, Anthropic), which was also used while drafting parts of this text. I directed the work, reviewed the code and the text, ran or checked every experiment reported here, and take full responsibility for the content. All numerical results in Chapter 9 come from the data files and scripts listed in Appendix D and can be regenerated from the source repository.</p>
+<p style="margin-top:20mm">Signed: ______________________________ &nbsp;&nbsp;&nbsp; Date: ____________________</p>
+
+<h1 class="front nonum">Abstract</h1>
+<p>Most of the world's roughly 570 million farms are small, and many of them lie where mobile data is unreliable, expensive or absent. Digital advisory services for these farmers usually assume a working Internet connection, a cloud back end and a trusted channel for updates. When any of these is missing, the service either stops or becomes easy to tamper with. This thesis asks whether a phone application can give useful, honest and tamper-resistant farming decision support with no network access at all, and what that design costs in accuracy, speed and convenience.</p>
+<p>I answer the question by building and evaluating High-Yield Farming (HYF), an Android application for minSdk 26 with no Internet permission and no third-party libraries. All exchange with the agricultural institute that supports the farmers happens through files carried by USB cable, SD card or a local network share. Trust therefore cannot come from the transport. HYF instead verifies every incoming package, licence, answer and key list against ECDSA P-256 signatures, binds the package type into the signed payload, honours signed revocation lists, and writes each import inside one database transaction after saving a restore point. Licences are bound to a random installation identifier and delivered as a QR code in a 1-bit bitmap that the app decodes itself. A Keystore-sealed record of the last seen and last trusted time detects clock rollback. Backups are encrypted with AES-256-GCM. A restore or rollback returns farm data to the earlier state, but it keeps the current licences, keys, revocations, credit ledger and audit log, so it cannot be used to undo security decisions.</p>
+<p>On top of this trust layer the app runs local decision models: a calendar crop-stage model, an FAO-56 irrigation water balance using the Hargreaves temperature method, rule-based rice pest risk from sensor humidity and temperature, image measurements (colour indices, canopy cover, chlorosis and lesion shares, grain count, calibrated length) and a retrieval assistant that answers only from a local, cited knowledge base and declines when the evidence is weak. Every estimate carries a model version, an input-completeness score and a stated uncertainty.</p>
+<p>The evaluation runs the application's own source code, unchanged, on a desktop JVM and on the Android runtime. The retrieval assistant named the correct source first for 48 of 54 answerable questions (88.9 %) and declined 16 of 20 questions outside its knowledge base. Its full-text candidate sets matched SQLite FTS4 exactly for all 74 queries. On synthetic images with known ground truth, canopy cover was within 0.11 percentage points for uniform leaves and biased by -0.73 points when shadow and glare were added. Grain counts were within 1 % for sparse samples but fell 8 to 10 % short at 300 overlapping grains. The QR decoder rejected 2,796 of 2,800 corrupted codes and never returned wrong text. Signature verification took 0.47 ms on the Android runtime and a 60,000-iteration PBKDF2 key derivation 0.51 s. Field areas computed with the app's local projection differed from WGS 84 geodesic areas by +0.45 % at the equator to -0.56 % at 60 degrees latitude. On an Android 14 emulator the 860 KB release build started in 1.6 s (median of 8) and used 62 MiB of memory.</p>
+<p>The results show that an offline phone application can carry its own chain of trust and give decision support whose limits are visible to the user. They also locate the weak points: illumination-dependent colour indices such as DGCI, crude query stemming, the Hargreaves method in humid climates, and a key-derivation cost that is now below current guidance. The thesis ends with a protocol for the field trials that this work does not include.</p>
+<p><b>Keywords:</b> offline-first software; agricultural decision support; smallholder farmers; digital signatures; software licensing; QR code; FAO-56; image-based phenotyping; retrieval-based question answering; Android.</p>
+
+<h1 class="front nonum">Acknowledgements</h1>
+<p><span class="ph">[Acknowledgements to be written by the author: supervisors, institute staff, farmers and extension officers who reviewed the requirements, funding bodies, family.]</span></p>
+
+<h1 class="front nonum">Contents</h1>
+<!--TOC-->
+
+<h1 class="front nonum">List of Figures</h1>
+<!--LOF-->
+
+<h1 class="front nonum">List of Tables</h1>
+<!--LOT-->
+
+<h1 class="front nonum">Abbreviations</h1>
+<table class="abbr">
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>AES-GCM</td><td>Advanced Encryption Standard in Galois/Counter Mode (authenticated encryption)</td></tr>
+<tr><td>ART</td><td>Android Runtime, the managed runtime that executes app bytecode on Android</td></tr>
+<tr><td>CDC-ACM</td><td>USB Communications Device Class, Abstract Control Model (virtual serial port)</td></tr>
+<tr><td>DAP</td><td>Days after planting</td></tr>
+<tr><td>DGCI</td><td>Dark green colour index</td></tr>
+<tr><td>DSR</td><td>Design science research</td></tr>
+<tr><td>ECDH / ECDSA</td><td>Elliptic-curve Diffie-Hellman key agreement / digital signature algorithm</td></tr>
+<tr><td>ECIES</td><td>Elliptic Curve Integrated Encryption Scheme</td></tr>
+<tr><td>ET0 / ETc</td><td>Reference evapotranspiration / crop evapotranspiration (mm per day)</td></tr>
+<tr><td>ExG</td><td>Excess green index, 2g - r - b in chromatic coordinates</td></tr>
+<tr><td>FAO-56</td><td>FAO Irrigation and Drainage Paper 56 {cite:allen1998}</td></tr>
+<tr><td>FTS4</td><td>SQLite full-text search extension, version 4</td></tr>
+<tr><td>HYF</td><td>High-Yield Farming, the system built in this thesis</td></tr>
+<tr><td>Kc</td><td>Crop coefficient (FAO-56 single coefficient approach)</td></tr>
+<tr><td>kid</td><td>Key identifier: the first 16 hexadecimal digits of SHA-256 over the public key</td></tr>
+<tr><td>PBKDF2</td><td>Password-Based Key Derivation Function 2 {cite:moriarty2017}</td></tr>
+<tr><td>PSS</td><td>Proportional set size, a memory measure that shares common pages fairly</td></tr>
+<tr><td>QR</td><td>Quick Response two-dimensional bar code {cite:iso18004}</td></tr>
+<tr><td>Ra</td><td>Extraterrestrial radiation, here in mm of evaporation equivalent per day</td></tr>
+<tr><td>RH</td><td>Relative humidity (%)</td></tr>
+<tr><td>RS</td><td>Reed-Solomon error-correcting code</td></tr>
+<tr><td>SPKI</td><td>SubjectPublicKeyInfo, the standard DER encoding of a public key</td></tr>
+<tr><td>SPP</td><td>Bluetooth Serial Port Profile</td></tr>
+<tr><td>SRS</td><td>Software requirements specification</td></tr>
+<tr><td>VARI</td><td>Visible atmospherically resistant index</td></tr>
+</table>

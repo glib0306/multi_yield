@@ -1,0 +1,49 @@
+<h1>Introduction</h1>
+
+<p>Most of the world's farms are small. {citet:lowder2016} counted more than 570 million farms, most of them under two hectares, and smallholders produce a large share of the food eaten in low- and middle-income countries. Their yields often trail what the same land could give with timely advice on water, nutrients and crop protection. Mobile phones were expected to close that gap. Reviews by {citet:aker2011} and {citet:baumuller2018} found that phones cut the cost of reaching farmers, while the evidence on yield effects is mixed and depends on the quality of the content and on whether farmers trust it. {citet:fabregas2019} reached a similar conclusion for digital advice in general: it scales cheaply, and its value depends on relevance and credibility.</p>
+
+<p>Nearly all of these services assume a live network. A cloud back end answers questions, a server checks licences, an app store delivers updates and a remote database holds the farmer's records. The International Telecommunication Union estimated that about 2.6 billion people were still offline in 2023 {cite:itu2023}, with rural areas overrepresented, and coverage inside a field or a valley is often worse than coverage maps suggest. Where the network fails, a connected app fails quietly: it shows a spinner, blocks on a licence check, or is simply abandoned.</p>
+
+<p>This paper takes the opposite premise. We treat the phone as the only computer the farmer has and the network as absent, not merely slow. Everything the farmer needs at the moment of a decision must already be on the phone, and everything that arrives later must come as a file the phone can check without asking anyone. Removing the network removes a class of failures, but it also removes the usual sources of trust. Without a server the app cannot ask whether a licence is valid, whether a content package came from the institute or whether a key has been withdrawn, and it cannot rely on a trusted clock. Files may pass through untrusted hands on USB sticks, SD cards or an extension officer's laptop, and may arrive weeks late.</p>
+
+<p>We address four research questions:</p>
+<ol>
+<li><b>RQ1.</b> How can an application without network access establish and keep trust in the content, licences, answers and keys it receives as files?</li>
+<li><b>RQ2.</b> Which agronomic decision models can run entirely on the phone, and how should their outputs express input completeness and uncertainty?</li>
+<li><b>RQ3.</b> How accurate are dependency-free image and geometry measurements on a phone, and where do they fail?</li>
+<li><b>RQ4.</b> Can an offline assistant answer questions from a small local knowledge base with high precision and reliably decline the questions it cannot answer?</li>
+</ol>
+
+<p>To answer them we built and evaluated High-Yield Farming (HYF), an Android application of 12,407 lines of Java with no third-party libraries and no Internet permission, together with two institute tools: a command-line signer and a desktop program that issues licences as QR images. The contributions of the paper are:</p>
+<ul>
+<li>a file-based chain of trust for disconnected apps, with type binding inside the signed payload, signed key rotation and revocation, transactional import with restore points, and a restore procedure under which farm data moves back while security state only moves forward;</li>
+<li>offline, installation-bound licensing through a 1-bit QR image read by a strict decoder that refuses rather than repairs, combined with a Keystore-sealed clock;</li>
+<li>local irrigation, pest and image models whose every output reports input completeness and an uncertainty, and an abstaining retrieval assistant that cites its sources;</li>
+<li>an evaluation that runs the application's unmodified code on two Java runtimes against independent references, with all data and scripts published.</li>
+</ul>
+
+<p>The paper does not report a field trial with farmers. We say so at the outset because it bounds every claim: the results describe what the software does under controlled conditions, not what it changes on a farm.</p>
+
+<h1>Related work</h1>
+
+<h2>Digital extension and connectivity</h2>
+
+<p>According to {citet:deichmann2016}, digital tools lower information and transaction costs in agriculture but do not by themselves fix weak institutions or poor infrastructure. {citet:steinke2021} set out an agenda for digital extension that puts user-centred design, two-way communication and local relevance first. Two requirements follow for our setting. Advice must come from a source that both farmer and institute recognise, which makes provenance a design requirement, and the service must work where farmers actually are, which in many regions means without a dependable network. The services reviewed in these studies are delivered over SMS, voice, apps or the web, and none of them treats an offline update channel as an attack surface.</p>
+
+<h2>Local-first software</h2>
+
+<p>{citet:kleppmann2019} described local-first software, in which the primary copy of the data lives on the user's device and the network serves only optional synchronisation. HYF shares that premise but differs in one respect. Local-first systems usually assume peers of equal standing, while HYF has an authority, the institute, whose content, licences and answers must be accepted, and intermediaries who must not be able to change them. The tools for that asymmetry come from signed software distribution and public-key infrastructure rather than from replicated data types.</p>
+
+<h2>Agronomic models</h2>
+
+<p>Crop water requirement is usually estimated with the FAO-56 procedure {cite:allen1998}, which multiplies a reference evapotranspiration ET<sub>0</sub> by a stage-dependent crop coefficient K<sub>c</sub>. Where only air temperature is measured, FAO-56 allows the Hargreaves equation {cite:hargreaves1985}. {citet:droogers2002} found that temperature methods can compete with Penman-Monteith when the latter's inputs are poor, while {citet:trajkovic2007} showed that Hargreaves tends to overestimate in humid climates. For disease risk, {citet:magarey2005} proposed a generic infection model driven by temperature and leaf wetness, and {citet:calvero1996} built weather-based forecasting models for rice blast. Advisory practice often reduces such models to hour-counting rules. What the literature rarely addresses is how a tool should report its output when some of its inputs are missing.</p>
+
+<h2>Image measurement on phones</h2>
+
+<p>{citet:woebbecke1995} introduced the excess green index for separating plants from soil, {citet:gitelson2002} the visible atmospherically resistant index VARI, and {citet:karcher2003} the dark green colour index DGCI, which is widely used as a proxy for nitrogen status. {citet:meyer2008} and {citet:hamuda2016} showed that colour-index segmentation is sensitive to illumination, shadow and specular reflection. Deep learning has since dominated plant image analysis {cite:kamilaris2018}: {citet:mohanty2016} trained networks on the PlantVillage images of {citet:hughes2015}, and {citet:ramcharan2017} ran a cassava disease model on a phone. Such models are accurate on images that resemble their training data, but they are large and need runtime libraries. Studies of simple methods usually report one accuracy figure on one dataset, not which parts of a pipeline are invariant to exposure and which are not.</p>
+
+<h2>Question answering and software protection</h2>
+
+<p>BM25 is the best-known term-weighting scheme for retrieval {cite:robertson2009}, and SQLite's FTS4 extension provides an inverted index inside the database that Android ships {cite:sqlitefts}. Retrieval-augmented generation {cite:lewis2020} adds a language model that writes the answer, at the cost of model size and of text the sources may not support. For pesticide advice, a confident wrong answer can harm crops and people, so abstention matters as much as fluency.</p>
+
+<p>On the security side, ECDSA over P-256 {cite:nist1865}, AES-GCM {cite:dworkin2007}, PBKDF2 {cite:moriarty2017} and ECIES {cite:secg2009} are standard building blocks, and Android offers a Keystore whose keys cannot be exported {cite:androidkeystore}. Licensing schemes almost always consult a server. The QR code {cite:iso18004} is a convenient offline carrier for small signed objects, but its Reed-Solomon error correction {cite:reed1960} raises a question that camera-oriented work does not face: should a security-critical decoder repair damaged input or refuse it?</p>

@@ -1,0 +1,75 @@
+<h1>Field Measurement on the Phone</h1>
+
+<p>The third research question concerns measurements that the phone itself can make: from its own sensors, from sensor nodes attached to it, from photographs and from GPS. This chapter describes how each is implemented and what each result is allowed to claim. All image methods are labelled experimental in the app until they have been validated against reference instruments in the field, as the SRS requires.</p>
+
+<h2>Readings from sensors</h2>
+
+<h3>Manual entry and CSV import</h3>
+
+<p>Readings can be typed in on the Field Measurement screen or imported from CSV files written by data loggers. The importer shows a column-mapping step, so files with different headers can be read without editing them first, and it skips and counts rows it cannot parse instead of guessing, reporting the numbers of imported, updated, skipped and failed rows at the end (MEAS-01). Every stored reading records its source: manual, CSV, phone sensor or live link.</p>
+
+<h3>The phone's light sensor</h3>
+
+<p>Many phones have an ambient light sensor near the front camera. HYF shows its live reading in lux and lets the user save it as a light-intensity measurement. The app tells the user to hold the phone level with the sensor facing the sky and unshaded. It also warns that phone light sensors are not calibrated, that errors of about 20 % are common and that many sensors saturate in full sunlight. When the reading reaches the sensor's reported maximum, the card says so. The value is useful for comparisons, such as between a shaded and an open plot, but not as a certified measurement.</p>
+
+<h3>Live link to sensor nodes</h3>
+
+<p>Low-cost sensor nodes built around an Arduino or ESP32 board are common in agricultural research and teaching {cite:ojha2015}. HYF can read such a node directly, without a gateway or network, over Bluetooth Classic using the Serial Port Profile or over USB On-The-Go using the CDC-ACM class (HW-01). The node sends one text line per reading:</p>
+
+<pre>ID=S-01,T=24.5,H=61,SM=32,PH=6.4,EC=1.2,L=18000,CO2=420,RAIN=0,WIND=2.1</pre>
+
+<p>Keys are case-insensitive and may be separated by commas, semicolons or spaces, and any subset may be present. The parser accepts common aliases (for example R or PRECIP for rain), rejects values outside a plausible range for each quantity, and counts lines it cannot read; the card shows how many lines were received, stored and unreadable. The screen shows each reading live, but the app stores at most one reading per sensor per minute (the latest values of that minute), so a node that sends every second cannot flood the database. Each connection runs on its own thread with a generation counter. When the user stops the link or a restore replaces the database, the counter changes, the socket is closed and any late data from the old connection is discarded. Calibration offsets can be recorded per sensor (HW-02). Appendix C gives the protocol in full together with an example node program.</p>
+
+<figure id="fig-meas" class="shots" data-short="Light sensor, image measurement and live sensor link screens"><img src="../userguide/img_s/measure_light.jpg"><img src="../userguide/img_s/image.jpg"><img src="../userguide/img_s/sensors_link.jpg"><figcaption>Phone light sensor card (left), image measurement with a selected region (centre) and the live sensor link card (right).</figcaption></figure>
+
+<h2>Image measurement</h2>
+
+<p>The image measurement screen takes a photo from the camera or the gallery, lets the user rotate and crop it, and then lets the user drag a box over the region to analyse. The methods operate on that region only. This is a deliberate design choice: the user, not an automatic detector, decides what is leaf and what is background, and the result describes exactly that region.</p>
+
+<h3>Pixel classification</h3>
+
+<p>To keep the analysis fast on large photos, the region is sampled on a grid of at most about 250 by 250 points. Each sampled pixel is converted to chromatic coordinates r = R/(R+G+B), g = G/(R+G+B), b = B/(R+G+B) and to hue, saturation and value (HSV), and classified by three rules:</p>
+<ul>
+<li><b>green vegetation</b> if the excess green ExG = 2g - r - b exceeds 0.05 and the saturation exceeds 0.15;</li>
+<li><b>yellow (chlorotic) tissue</b> if the hue is between 40 and 70 degrees, the saturation above 0.3 and the value above 0.35;</li>
+<li><b>brown (necrotic) tissue</b> if the hue is between 8 and 40 degrees, the saturation above 0.3 and the value between 0.15 and 0.8.</li>
+</ul>
+<p>The ExG rule follows {citet:woebbecke1995}. The hue windows for yellow and brown tissue are simple, interpretable boundaries rather than learned ones.</p>
+
+<h3>Colour indices and canopy cover</h3>
+
+<p>From the mean red, green and blue of the green-vegetation pixels the app computes four indices: the greenness g, the excess green ExG {cite:woebbecke1995}, the visible atmospherically resistant index VARI = (G - R) / (G + R - B) {cite:gitelson2002} and the dark green colour index</p>
+
+<div class="eq"><span class="f">DGCI = [(H - 60)/60 + (1 - S) + (1 - V)] / 3</span><span class="n">(7.1)</span></div>
+
+<p>after {citet:karcher2003}, with hue H in degrees and S and V between 0 and 1. Canopy cover is the share of sampled pixels classified as green vegetation. Chlorosis and lesion shares are the shares of yellow and brown pixels among all vegetation pixels (green, yellow and brown together), so they describe the leaf, not the background. The app never calls an RGB index NDVI, which needs a near-infrared band (MEAS-05), and the nitrogen advice in the knowledge base does not use these indices.</p>
+
+<h3>Leaf area</h3>
+
+<p>If the user enters the real width of the selected region, for example from a ruler or a reference card in the photo, the app converts cover to area:</p>
+
+<div class="eq"><span class="f">A<sub>leaf</sub> = cover &times; w<sub>cm</sub> &times; (w<sub>cm</sub> &times; h<sub>px</sub> / w<sub>px</sub>)</span><span class="n">(7.2)</span></div>
+
+<p>where w<sub>px</sub> and h<sub>px</sub> are the region's size in pixels. The method assumes that the leaves lie flat in a plane parallel to the image, which holds for detached leaves on a board but not for a canopy photographed at an angle.</p>
+
+<h3>Grain counting</h3>
+
+<p>Grain counting works on a photo of grains spread on a contrasting tray. The region is downsampled so that its longer side has at most 400 pixels and converted to grey levels. Otsu's method {cite:otsu1979} picks the threshold that maximises the between-class variance, and the minority class is taken as foreground, so the method works for light grains on a dark tray and the reverse. Four-connected components are labelled with a breadth-first flood fill, and components smaller than six pixels are discarded as noise. Touching grains form one component, so the method estimates the size of a single grain as the median component size and counts each component as its size divided by that median, rounded, with a minimum of one. Components smaller than 30 % of the median are treated as debris. The estimate is good when most grains lie apart, so that the median is a single grain, and degrades as grains pile up; Chapter 9 measures how quickly.</p>
+
+<h3>Calibrated length</h3>
+
+<p>Plant height or leaf length can be measured from a photo containing a reference of known length, such as a ruler or a stick, placed beside the object at the same distance from the camera. The user drags a box along the reference and enters its length. The app takes the longer side of the box in pixels and divides by the length to get pixels per centimetre. It refuses a calibration if the length is not between 0 and 500 cm or if the reference is shorter than 30 pixels in the image. The user then selects the object, and the app reports its width and height in centimetres, together with an uncertainty from an assumed selection error of plus or minus three pixels. If the object is more than eight times longer than the reference, the app warns that extrapolation may be large. In a test on the emulator, objects of 25 cm and 5 cm measured 24.9 cm and 4.92 cm with a reference of 19.90 pixels per centimetre.</p>
+
+<p>The method rests on two assumptions that the screen states: the reference and the object are the same distance from the camera, and the camera faces them squarely. Lens distortion and perspective break both assumptions near the edges of wide-angle phone images, so results are most reliable when the reference and the object are near the centre of the frame.</p>
+
+<h2>Field area from GPS</h2>
+
+<p>Fields can be mapped by walking the boundary with GPS, by drawing on the offline map, or by importing GeoJSON polygons from GIS software (GIS-01). The area of a polygon of latitude and longitude points is computed in a local equirectangular projection centred on the polygon's mean latitude &phi;<sub>0</sub>:</p>
+
+<div class="eq"><span class="f">x = R &lambda; cos&phi;<sub>0</sub>,&nbsp;&nbsp; y = R &phi;,&nbsp;&nbsp; A = |&Sigma; (x<sub>i</sub> y<sub>i+1</sub> - x<sub>i+1</sub> y<sub>i</sub>)| / 2</span><span class="n">(7.3)</span></div>
+
+<p>with the mean Earth radius R = 6,371,008.8 m and the shoelace formula for the planar area. The method is simple and fast, and for fields of a few hectares the projection error is negligible. Its main error comes from treating the Earth as a sphere of mean radius, which Chapter 9 quantifies against geodesic areas on the WGS 84 ellipsoid. In practice, GPS position error on a phone, typically several metres, matters more for small fields than either effect.</p>
+
+<p>The farm map can carry a georeferenced base image delivered in a map package. Field polygons are stored in normalised map coordinates, and when a new base map with a different geographic frame is imported, the stored polygons are reprojected so that they stay in place on the ground.</p>
+
+<p>Together with the trust layer and the models, these measurements complete the description of what the phone can do on its own. The last component, the assistant, is the subject of the next chapter.</p>

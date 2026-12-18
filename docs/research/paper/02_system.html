@@ -1,0 +1,98 @@
+<h1>System design</h1>
+
+<h2>Requirements and architecture</h2>
+
+<p>HYF was built from a software requirements specification, and 45 of its requirement identifiers are traced in the source code. The constraints that shaped the design were: Android 8 (API 26) or later on mid-range phones; no network access at any time; no third-party libraries, so that every line that handles untrusted input is in the project; and a single institute that issues content and licences. {fig:arch} shows the resulting structure. Sixteen activities form the presentation layer. Below them a service layer holds the agronomy models, image measurement, the assistant, a serial link to sensor nodes, map georeferencing and the security components, which use Android only where they must. One SQLite database of thirty tables holds farm records, institute content, interaction history, security state and exchange bookkeeping.</p>
+
+<figure id="fig-arch" class="wide"><img src="figs/architecture.svg" style="width:78%"><figcaption>Layered architecture of the HYF application. Everything above the bottom band runs on the phone without a network connection.</figcaption></figure>
+
+<p>All exchange happens by files. The institute signs knowledge packages (articles, pesticide data, forecasts), market catalogues, books, georeferenced maps, model descriptions, update manifests, key lists, licences, credit vouchers and answers. Two formats flow in the other direction: questions sealed to the institute's public key, and encrypted backups that stay with the farmer. {fig:screens} shows three of the screens.</p>
+
+<figure id="fig-screens" class="wide shots"><img src="../userguide/img_s/home.jpg"><img src="../userguide/img_s/forecast_crop.jpg"><img src="../userguide/img_s/image.jpg"><img src="../userguide/img_s/question.jpg"><figcaption>HYF screens on the Android 14 emulator with sample data: home screen with live sensor chips, crop growth forecast with stage estimate, image measurement of a selected region, and the question service with a cited answer.</figcaption></figure>
+
+<h2>Threat model</h2>
+
+<p>The institute holds a signing key and a separate decryption key on a workstation that need not be connected to anything. We assume an attacker who can read, copy, alter, replay, delay or drop any file in transit and create files of their own. On a rooted phone the attacker can also change the system clock and edit the app's settings file. The attacker does not hold the institute's private keys, cannot extract keys from the Android Keystore and does not control the operating system's code, which are the usual limits of software-only protection. The goals are that no file the institute did not issue changes anything on the phone; that an issued file is accepted once, for its declared purpose and only while neither it nor its key is revoked; that a licence works only on the phone it names and only while the clock is plausible; and that no action inside the app rolls the security state back. {tab:threats} maps each threat to its defence.</p>
+
+<table id="tab-threats" class="wide">
+<caption>Threats to the offline exchange and the defences in HYF.</caption>
+<tr><th style="width:38%">Threat</th><th>Defence</th></tr>
+<tr><td>Forged content, licence, answer or key list</td><td>ECDSA P-256 signature over the exact payload bytes, checked against trusted keys only</td></tr>
+<tr><td>Signed file relabelled as another type</td><td>Type repeated inside the signed payload and compared with the outer type</td></tr>
+<tr><td>Replay of an imported package, licence or voucher</td><td>Identifiers and serials recorded; a second import is refused</td></tr>
+<tr><td>Use of a revoked key, package, licence or voucher</td><td>Signed revocation lists; lookups fail closed if the table cannot be read</td></tr>
+<tr><td>Path traversal through file names in a package</td><td>Strict path pattern, canonical-path containment check, 60 MB size cap</td></tr>
+<tr><td>Licence copied to another phone</td><td>Licence bound to a random installation identifier</td></tr>
+<tr><td>Clock set back to extend a licence</td><td>Last seen and last trusted time, sealed with a Keystore HMAC</td></tr>
+<tr><td>Old backup restored to undo revocations or refund credit</td><td>Security tables kept from the current state; revocations merged</td></tr>
+<tr><td>Question read in transit; backup read from a lost card</td><td>ECIES to the institute's key; AES-256-GCM with a PBKDF2-derived key</td></tr>
+<tr><td>Tampered APK offered as an update; signing key compromised</td><td>SHA-256 in a signed manifest before Android's own check; signed key rotation and revocation</td></tr>
+</table>
+
+<h2>The signed envelope</h2>
+
+<p>Every file the institute sends is a JSON object with a format tag, a declared type, the payload as a JSON string, the SHA-256 of that string, an ECDSA signature over it and an optional key identifier (the first 16 hexadecimal digits of SHA-256 over the key's SubjectPublicKeyInfo). The payload is carried as a string so that the bytes verified are exactly the bytes signed; re-serialising JSON can reorder fields or change number formats. {fig:verify} shows the checks in order. A revoked key identifier stops verification before any cryptography. The app then tries the named key, or each trusted key, and accepts the first valid signature.</p>
+
+<figure id="fig-verify" class="wide"><img src="figs/verify_pipeline.svg" style="width:88%"><figcaption>Checks applied to an incoming package, in order. Red boxes reject; the two orange steps write to the database inside one transaction.</figcaption></figure>
+
+<p>The type check that follows closes a gap we found in our own code review. The outer type field lies outside the signature, so in the first design a valid key-list package could be relabelled as a map package and would pass verification into the wrong importer. The signer now copies the type into the signed payload of every package that has a package identifier, and the app rejects any package whose inner and outer types differ, including old packages that have no inner type. Type-specific checks then refuse replays, revoked packages and newer schema versions. Embedded files carry a relative path and a SHA-256; each path must match a strict pattern, may not contain "..", and must resolve inside the package's staging folder after canonicalisation. Only then does the app save a restore point and apply all changes in one transaction. If any step fails the transaction rolls back and any content folder created for the package is deleted. Records the farmer has edited locally are never overwritten; the incoming version is kept as a conflict for the user to resolve, a two-party version of the rule local-first systems use {cite:kleppmann2019}.</p>
+
+<p>Further keys arrive in signed key-list packages that can add keys and revoke keys, packages, licences and vouchers. Two rules keep this from locking the farmer out or failing open: a key list that would leave no unrevoked key is rejected, and if the revocation table cannot be read every lookup answers "revoked".</p>
+
+<h2>Licences and the clock</h2>
+
+<p>Four features (forecasts, the expert question service, product registration and purchase requests) need a licence. On first run the app creates a random 16-digit installation identifier and shows it as text and as a QR code. The institute's generator signs a licence that names this identifier, the features, a validity period, a serial and the issue date. A typical licence is 497 bytes, which fits a version 17 QR code at error-correction level M; the generator writes it as a 1-bit BMP of about 40 KB and reads it back as a self-check.</p>
+
+<p>The phone recognises an image by its magic bytes, checks its dimensions before decoding and passes the pixels to the app's own QR decoder. The decoder handles only clean, axis-aligned, computer-generated images and verifies the Reed-Solomon check words of every block against the data words. If they disagree, it rejects the image instead of correcting it. A camera decoder should correct errors, because damage there comes from printing and optics. Here the file is the original, so any disagreement means the file was altered or damaged, and repairing it would hide that fact. The signature would reject a forged licence anyway; the strict decoder gives an earlier and clearer error and keeps a large body of image-processing code off the attack surface.</p>
+
+<p>Expiry is the hard part of offline licensing because the user controls the clock. HYF records the latest time it has seen and the latest trusted time from an institute document, and a licensed feature pauses if the clock is more than a day behind either. Both values and the installation identifier are sealed with an HMAC-SHA256 computed by a non-exportable Keystore key {cite:androidkeystore}, so editing the settings file is detected as tampering. Importing a current licence restores trusted time. The scheme cannot stop a user who sets the clock back before the app first runs or who controls the operating system; it raises the cost of casual manipulation and makes it visible.</p>
+
+<h2>Sealed questions, backup and restore</h2>
+
+<p>Questions to human experts are paid with credit from signed, installation-bound vouchers whose serials can enter the ledger once. A question, its photos and its context are sealed with ECIES {cite:secg2009}: an ephemeral P-256 key agreement with the institute's encryption key, SHA-256 of the shared secret as an AES-256 key and AES-GCM {cite:dworkin2007} with a random 96-bit nonce. The expert's reply comes back as a signed answer that names the question.</p>
+
+<p>Backups hold the database, settings and photos in one archive encrypted with AES-256-GCM under a key derived by PBKDF2-HMAC-SHA256 {cite:moriarty2017} with 60,000 iterations and a random salt. A naive restore would undo security decisions: a revocation imported last week would vanish and spent credit would return. Because the user knows the backup password, a backup could also be edited to insert keys or licences. {fig:restore} shows the procedure we use for both backup restore and rollback to a restore point. The incoming database is validated first (integrity check, schema version and required tables). A pre-restore point is saved and the operation aborts if that fails, and live sensor links are stopped. The current licences, trusted keys, credit ledger and audit log are then copied, the file is swapped, those rows are re-inserted and revocations are merged. Device-bound settings are never taken from the backup, the clock seal is recomputed, and content folders that no row refers to any more are deleted. Farm data and content therefore move back to the earlier state, while security state only moves forward.</p>
+
+<figure id="fig-restore" class="wide"><img src="figs/restore.svg" style="width:84%"><figcaption>Database replacement during restore or rollback. Red steps can abort the operation; orange steps carry the current security state across the swap.</figcaption></figure>
+
+<p>A structured review of the finished trust layer, looking specifically for ways around it, led to fixes in restore, package handling, licences and robustness. Two of them were design changes: the type binding described above, and the restore procedure, whose first version replaced the whole database and therefore reinstated old security state and raised a false clock-tamper alarm after every restore. Software updates use the same envelope: a signed manifest names the SHA-256 of a new APK, the app hashes the file before opening Android's installer, and the platform then checks that the APK is signed with the installed app's certificate.</p>
+
+<h1>Local models and measurement</h1>
+
+<h2>Reporting principle</h2>
+
+<p>A model on a phone works with whatever data is there: a week of hourly sensor readings or two days, a soil probe or none, a GPS latitude or a default. HYF's models therefore return a structured result with the model name and version, the inputs used, a completeness score between 0 and 1 and an uncertainty in percent, all shown next to the estimate. Local estimates are labelled as estimates and never blend with an imported institute forecast, so the farmer can see which is which.</p>
+
+<h2>Irrigation</h2>
+
+<p>The irrigation model follows the FAO-56 single crop coefficient approach {cite:allen1998}. From the last seven days of hourly readings it takes each day's maximum, minimum and mean temperature, skips days whose range is under 0.5 C as likely sensor faults, and computes Hargreaves ET<sub>0</sub> {cite:hargreaves1985}:</p>
+
+<div class="eq"><span class="f">ET<sub>0</sub> = 0.0023 (T<sub>mean</sub> + 17.8) (T<sub>max</sub> - T<sub>min</sub>)<sup>0.5</sup> R<sub>a</sub></span><span class="n">(1)</span></div>
+
+<p class="noindent">where R<sub>a</sub> is extraterrestrial radiation from latitude and day of year (FAO-56 Eq. 21), expressed in mm d<sup>-1</sup>; a unit test checks it against FAO-56 Example 8. The weekly mean ET<sub>0</sub> is multiplied by K<sub>c</sub>, interpolated over the fraction of the season with FAO-56 values for the initial, mid and late stages, and the three-day need is</p>
+
+<div class="eq"><span class="f">N<sub>3</sub> = max(0, 3 K<sub>c</sub> ET<sub>0</sub> - 0.8 P<sub>forecast,3</sub>)</span><span class="n">(2)</span></div>
+
+<p class="noindent">with 80 % of the forecast rain counted as effective. A soil moisture reading adjusts N<sub>3</sub>: for upland crops, 30 % or more volumetric water subtracts 10 mm and less than 20 % adds a 15 mm refill; flooded rice uses 80 % and 60 % with a 25 mm refill. The result is classed low (under 5 mm), moderate (5 to 20 mm) or high. Completeness and uncertainty are</p>
+
+<div class="eq"><span class="f">C = 0.50 min(7, d<sub>T</sub>)/7 + 0.25 s + 0.15 r + 0.10 l,&nbsp;&nbsp;&nbsp; U = 25 + 40 (1 - C) %</span><span class="n">(3)</span></div>
+
+<p class="noindent">where d<sub>T</sub> is the number of usable temperature days and s, r and l indicate a soil reading, any rain data and a GPS latitude. The 25 % floor reflects the error of a temperature-only method, which {citet:trajkovic2007} found to be larger in humid climates. The weights are a design judgement, displayed to the user, not a fitted model.</p>
+
+<h2>Pest and disease risk</h2>
+
+<p>For rice, the pest model counts the share h of the last 168 hourly readings inside a favourable window: 25 to 32 C with relative humidity (RH) of at least 80 % for brown planthopper (score 0.15 + 1.2h), 18 to 28 C with RH of at least 88 % for blast (0.05 + 2.2h, RH standing in for leaf wetness) and at least 28 C with RH of at least 85 % for sheath blight (0.05 + 2.0h). Scores are clamped to [0, 1]; 0.66 and above is high and 0.33 and above moderate. Each result states the qualifying hours and the period's mean temperature and humidity. The windows follow the pattern of the infection models discussed above {cite:calvero1996,magarey2005} and are uncalibrated starting values, which the screen says.</p>
+
+<h2>Image measurement</h2>
+
+<p>The user crops a photo and drags a box over the region to analyse, so a person, not a detector, decides what is plant and what is background. The region is sampled on a grid of at most about 250 by 250 points. A pixel is green vegetation if ExG = 2g - r - b exceeds 0.05 on chromatic coordinates {cite:woebbecke1995} and its HSV saturation exceeds 0.15; yellow (chlorotic) if hue is 40 to 70 degrees with S &gt; 0.3 and V &gt; 0.35; brown (necrotic) if hue is 8 to 40 degrees with S &gt; 0.3 and 0.15 &lt; V &lt; 0.8. Canopy cover is the green share of all samples, and chlorosis and lesion shares are taken among vegetation pixels. From the mean colour of green pixels the app reports g, ExG, VARI {cite:gitelson2002} and</p>
+
+<div class="eq"><span class="f">DGCI = [(H - 60)/60 + (1 - S) + (1 - V)] / 3</span><span class="n">(4)</span></div>
+
+<p class="noindent">after {citet:karcher2003}. The app never labels an RGB index as NDVI. Grain counting downsamples a tray photo to 400 pixels on the long side, thresholds it with Otsu's method {cite:otsu1979}, labels 4-connected components and divides each component's area by the median component area, so that touching grains are split by size. Field area uses a local equirectangular projection at the polygon's mean latitude with the mean Earth radius and the shoelace formula.</p>
+
+<h2>Abstaining retrieval assistant</h2>
+
+<p>We chose retrieval over generation for two reasons. Even small language models need hundreds of megabytes and a capable processor, while the whole app is 860 KiB. More importantly, a generative model can write a dose or product name that no source contains, and an offline phone has no second check before the farmer acts. The assistant can only quote the institute's articles, always cites them and says plainly when it has found nothing reliable.</p>
+
+<p>A question is lower-cased and split into terms; short words, stop words and very general farm words ("plant", "leaf", "problem") are dropped, and a light stemmer removes plural endings. The terms form an FTS4 prefix query (<code>term1* OR term2* ...</code>) over title, summary, body and tags {cite:sqlitefts}. Each candidate is scored with 4 per title match, 2 per tag match and 0.6 per occurrence in the text (up to five), and crop names and generic agronomic words count 0.3 of their weight, a hand-tuned relative of the document-frequency weighting in BM25 {cite:robertson2009}. The assistant answers only from candidates with a score of at least 3 and at least one non-generic match; otherwise it declines and offers the expert service. An answer quotes the best article's summary and up to five of its most relevant sentences in their original order, adds one sentence from each other accepted article, numbers every citation and ends with a caution to confirm in the field and follow the label. Short follow-ups with a pronoun inherit the previous question's terms.</p>

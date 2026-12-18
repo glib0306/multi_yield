@@ -1,0 +1,35 @@
+<h1>An Offline Assistant that Declines to Guess</h1>
+
+<p>The fourth research question asks whether a small offline assistant can answer farmers' questions with acceptable precision and reliably decline the ones it cannot answer. This chapter explains why HYF uses retrieval instead of a generative model, then describes how the assistant finds evidence, decides whether the evidence is good enough, and writes an answer with citations.</p>
+
+<h2>Why retrieval and not generation</h2>
+
+<p>Generative language models write fluent answers, and retrieval-augmented generation {cite:lewis2020} grounds them in documents. Two properties of the setting argue against making one the default in HYF. The first is size and speed: even small models need hundreds of megabytes of storage and a capable processor, while the target phones are mid-range and the whole app is 860 KB. The second, and more important, is faithfulness. A model can write a dose or a product name that no source contains, and on a phone without a network there is no second check before the farmer acts. Pesticide advice in particular must come from registered labels, not from a plausible sentence.</p>
+
+<p>HYF therefore uses a retrieval assistant that can only repeat sentences from the institute's own articles, always cites them and says plainly when it has found nothing reliable. The design leaves room for a generative model later. A model delivered in a signed <code>.hyfai</code> package is recorded with its capabilities, the assistant reports which models are installed and whether the phone can run them (AI-03), and the code isolates answer composition in one function that such a model could replace.</p>
+
+<h2>Finding evidence</h2>
+
+<p>A question is first reduced to search terms. The text is lower-cased and split on anything that is not a letter or digit. Words shorter than three characters and words on a stop list are dropped. The stop list contains English function words and very general farm words such as "plant", "field", "leaf" and "problem". A crude stemmer turns "-ies" into "-y" and strips a final "s" from words longer than four characters, except after "ss". The terms are combined into an SQLite FTS4 query of the form <code>term1* OR term2* OR ...</code>, which finds every article in which any indexed word of the title, summary, body or tags starts with one of the terms {cite:sqlitefts}. Up to 60 candidates are returned.</p>
+
+<p>Each candidate is then scored. A term found in the title adds 4, in the tags 2, and each occurrence in the summary or body adds 0.6, up to five occurrences. Crop names and generic agronomic words (such as "rice", "disease", "control", "water", "spray") count only 0.3 of their normal weight, because they appear in many articles and say little about which one is meant. This weighting is a simplified relative of the term-frequency and document-frequency balance in BM25 {cite:robertson2009}, adapted to a knowledge base small enough that hand-chosen weights are easy to inspect.</p>
+
+<h2>Deciding whether to answer</h2>
+
+<p>The assistant keeps at most the three best candidates, and of those only the ones that pass two tests: a score of at least 3, and at least one match on a term that is not generic. The second test stops a question such as "how do I control disease in rice?" from being answered with whatever article happens to mention rice most often. If no candidate passes, the assistant does not answer. It says that it found too little evidence in the local knowledge base to answer reliably and will not guess, suggests naming the crop and the symptom, and points to the expert service.</p>
+
+<p>The threshold and the generic-word list are the two settings that trade coverage against precision. A lower threshold answers more questions and makes more mistakes. A longer generic list makes the assistant more cautious. Chapter 9 measures the trade-off at the shipped settings.</p>
+
+<h2>Composing the answer</h2>
+
+<p>An answer has a fixed structure. It names the most relevant article and quotes its summary. It then picks up to five sentences from that article's body that contain the most query terms, keeping them in their original order so that the quoted passage reads naturally, and adds the single best sentence from each of the other accepted articles. Every sentence carries a citation number. A source list follows, giving each article's title and origin; sample content shipped with the app is marked "sample content, not yet institute-approved". Every answer ends with the same caution: the advice is advisory, the diagnosis should be confirmed in the field, only registered products should be used according to the label, and an expert should be consulted for high-risk decisions.</p>
+
+<figure id="fig-question" class="shots" data-short="Question service, expert service and knowledge centre screens"><img src="../userguide/img_s/question.jpg"><img src="../userguide/img_s/expert.jpg"><img src="../userguide/img_s/knowledge.jpg"><figcaption>Question service with a cited answer (left), expert service for sealed questions (centre) and the knowledge centre the assistant draws on (right).</figcaption></figure>
+
+<h2>Follow-up questions and photos</h2>
+
+<p>Farmers often ask a short follow-up such as "how do I control it?". On its own, that question contains no useful term and would be declined. The assistant treats a question as a follow-up if it has at most two terms or contains a pronoun such as "it", "this", "that" or "them", and in that case it adds the terms of the previous question in the conversation. A photo can be attached to a question. The app then runs the colour analysis of Chapter 7 on it and adds the green, yellow and brown shares to the answer as an experimental screen, explicitly not as a diagnosis.</p>
+
+<h2>Escalation to an expert</h2>
+
+<p>When the assistant declines, or when the farmer wants a person to look, the question service can send the question to the institute. The farmer chooses an answer time of one, four or twenty-four hours, with faster answers costing more credit, and the app writes the sealed file described in Chapter 5. The signed answer, when it comes back, is added to the same conversation. The assistant and the expert service therefore form two levels of one service: an immediate answer when the local evidence is strong, and a slower human answer when it is not.</p>

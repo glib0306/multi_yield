@@ -1,0 +1,50 @@
+<h1>Conclusions and Future Work</h1>
+
+<h2>Conclusions</h2>
+
+<p>This thesis set out to find whether a phone application with no network access at all can give smallholder farmers useful, honest and tamper-resistant decision support, and what that design costs. The answer, within the limits of an evaluation without field trials, is yes, and the costs are smaller than the design effort suggests.</p>
+
+<p>For trust (RQ1), the High-Yield Farming system shows that an offline app can carry its own chain of trust in the files it receives. Signatures that cover the type as well as the content, signed key rotation and revocation, single-transaction imports behind restore points, installation-bound licences in a strictly decoded QR image, a Keystore-sealed clock and a restore procedure that never moves security state backwards together resisted every attack tested. The cryptography costs well under a millisecond per verification on the Android runtime. The two serious flaws found during development, a relabelling attack and a restore that undid revocations, were not cryptographic. They were errors about what a signature covers and what an operation may change, and they are the most transferable lesson of the work.</p>
+
+<p>For decision models (RQ2), standard agronomic methods, the FAO-56 water balance with Hargreaves ET0, crop calendars and weather rules for pests, run on the phone in milliseconds and respond sensibly to weather, season and missing data. Their value depends on stating, with every result, which model produced it, how complete its inputs were and how uncertain it is. The experiments located the inputs that matter most, latitude above all, and the places where the rules are too abrupt.</p>
+
+<p>For measurement (RQ3), simple dependency-free image methods are accurate on clean images and fail in predictable ways: glare for canopy cover, overlap for grain counts and exposure for DGCI, while ratio indices are unaffected by exposure. The field-area method is accurate to about half a percent, far below the effect of GPS error.</p>
+
+<p>For the assistant (RQ4), retrieval from a small local knowledge base answered most answerable questions with the correct source and declined most questions it could not answer. Its errors trace to word matching and stemming details that can be fixed without a larger model.</p>
+
+<p>Taken together, the results suggest that the absence of a network need not mean the absence of trust or the absence of useful advice. It does require that every component be designed for being wrong in a visible way: rejecting what cannot be verified, declining what cannot be supported, and stating the uncertainty of what it does say.</p>
+
+<h2>Future work</h2>
+
+<p>The most important next step is a field trial, described in the next section. The following technical work is ordered roughly by benefit per effort.</p>
+<ol>
+<li><b>Assistant matching.</b> Whole-word matching for short terms, a light stemmer and a synonym list maintained with the knowledge base, re-evaluated on a larger question set written by farmers and extension officers.</li>
+<li><b>Key derivation.</b> Raise the PBKDF2 cost towards current guidance {cite:owasp2023} or adopt a memory-hard function, and encrypt backups as a stream so that size is not limited by memory.</li>
+<li><b>Colour reference.</b> Detect a printed reference card in the photo and normalise colours against it before computing DGCI; until then, prefer ratio indices in the interface.</li>
+<li><b>Area on the ellipsoid.</b> Use the WGS 84 radii of curvature at the field's mean latitude, removing the latitude-dependent bias at no cost.</li>
+<li><b>Model calibration.</b> Calibrate the pest rules against local outbreak records and replace hard thresholds with smooth response functions; add a Penman-Monteith option for sensor nodes that measure radiation and wind; revisit the completeness weights in the light of the latitude result.</li>
+<li><b>Broader hardware.</b> Bluetooth Low Energy sensor nodes and common USB serial chips (CH340, CP210x).</li>
+<li><b>Localisation.</b> Translate the interface and content into the farmers' languages, with right-to-left support where needed and attention to users with limited literacy.</li>
+<li><b>On-device models.</b> Evaluate a small image classifier and a small language model, delivered as signed <code>.hyfai</code> packages, used only where they can be checked against retrieved sources.</li>
+</ol>
+
+<h2>Protocol for a field trial</h2>
+
+<p>A field trial should answer the questions this thesis could not: whether farmers use the app, whether they understand its uncertainty statements, whether its measurements agree with field instruments and whether its advice improves decisions. I propose a two-season trial with the following elements.</p>
+
+<p><b>Design.</b> Villages, rather than individual farmers, are randomised to receive the app with extension support or extension support alone, to avoid spillover within villages. Licences are free for the trial. Extension officers carry content updates and collect questions on a fixed schedule, exercising the offline exchange under real conditions.</p>
+
+<p><b>Usage and usability.</b> With informed consent, event types and times from the app's local audit log, which records more than thirty kinds of event such as imports, measurements, questions and restores, are exported at each visit; the free-text details in the log are left out of the export. Usability is measured with the System Usability Scale {cite:brooke1996} at the end of each season, and comprehension of uncertainty with short scenario questions ("the app says 30 mm, plus or minus 40 %: what would you do?").</p>
+
+<p><b>Measurement validity.</b> On a subsample of fields, extension officers take reference measurements next to the app's: a chlorophyll meter against the colour indices, a ruler against calibrated length, manual counts against grain counts, a surveyed boundary against the GPS area, and soil moisture probe readings against the irrigation advice.</p>
+
+<p><b>Advice quality.</b> A panel of agronomists rates a random sample of the assistant's answers and declines, blind to which were produced by the app, on correctness and safety.</p>
+
+<p><b>Outcomes.</b> Primary outcomes are irrigation water applied and yield per hectare; secondary outcomes are pesticide applications, the timeliness of responses to pest risk and the number of expert questions. The trial would need ethics approval and data agreements with the participating institute, which also holds the signing keys.</p>
+
+<h2>Closing remark</h2>
+
+<p>Much of the discussion about digital agriculture assumes that connectivity will arrive and that everything else will follow. This thesis took the opposite view and found that a phone working alone can still carry trustworthy knowledge, run honest models and make useful measurements, provided it is built to show its limits. That design is worth having even where networks exist, because it keeps working when they do not.</p>
+
+<h1 class="nonum">References</h1>
+<!--REFERENCES-->

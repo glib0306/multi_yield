@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Offline-first agricultural decision support on commodity Android phones</title>
+<style>
+@page {
+  size: A4;
+  margin: 19mm 17mm 18mm 17mm;
+  @top-left { content: "Offline-first agricultural decision support on commodity Android phones"; font: italic 7.5pt Cambria, Georgia, serif; color: #666; }
+  @top-right { content: "Preprint"; font: italic 7.5pt Cambria, Georgia, serif; color: #666; }
+  @bottom-center { content: counter(page); font: 8.5pt Cambria, Georgia, serif; color: #333; }
+}
+@page :first { @top-left { content: none; } @top-right { content: none; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 9.4pt/1.42 Cambria, Georgia, "Times New Roman", serif; color: #161616; margin: 0; text-align: justify; hyphens: auto; }
+p { margin: 0; text-indent: 1.2em; orphans: 2; widows: 2; }
+h1 + p, h2 + p, h3 + p, .noindent, figure + p, table + p, .eq + p, ul + p, ol + p { text-indent: 0; }
+h1, h2, h3 { font-family: "Segoe UI", Calibri, Arial, sans-serif; text-align: left; position: relative; break-after: avoid; hyphens: none; }
+h1 { font-size: 10.4pt; font-weight: 700; margin: 11pt 0 4pt; color: #0f3b66; }
+h2 { font-size: 9.6pt; font-weight: 600; font-style: italic; margin: 8pt 0 3pt; color: #1b1b1b; }
+h3 { font-size: 9.4pt; font-weight: 400; font-style: italic; margin: 6pt 0 2pt; }
+.secnum { margin-right: 6pt; }
+.tok { position: absolute; left: 0; top: 0; font-size: 1px; color: #fff; line-height: 1px; }
+a { color: inherit; text-decoration: none; }
+a.cit { color: #1d4f86; }
+ul, ol { margin: 3pt 0 4pt; padding-left: 14pt; }
+li { margin: 0 0 2pt; text-align: left; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 8.3pt; }
+pre { font: 7.8pt/1.35 Consolas, monospace; background: #f4f6f9; padding: 4pt 6pt; white-space: pre-wrap; word-break: break-all; text-align: left; margin: 4pt 0 6pt; break-inside: avoid; }
+/* front matter */
+.front { text-align: left; margin-bottom: 8pt; }
+.journal { display: flex; justify-content: space-between; border-bottom: 1.4pt solid #0f3b66; padding-bottom: 3pt; font: 600 8pt "Segoe UI", Calibri, sans-serif; color: #0f3b66; letter-spacing: .04em; text-transform: uppercase; }
+.ptitle { font: 600 17pt/1.22 "Segoe UI", Calibri, Arial, sans-serif; color: #0f3b66; margin: 12pt 0 8pt; }
+.authors { font-size: 10.5pt; margin-bottom: 3pt; }
+.affil { font-size: 8.2pt; color: #444; line-height: 1.4; }
+.ph { background: #fff3c4; padding: 0 2pt; }
+.abox { display: flex; gap: 7mm; border-top: .6pt solid #9aa9b8; border-bottom: .6pt solid #9aa9b8; padding: 7pt 0 8pt; margin-top: 10pt; }
+.abox .side { width: 46mm; flex: none; font-size: 8.2pt; line-height: 1.4; }
+.abox .side b { display: block; font: 600 7.6pt "Segoe UI", Calibri, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #0f3b66; margin: 0 0 3pt; border-bottom: .5pt solid #c6d0da; padding-bottom: 2pt; }
+.abox .side div { margin-bottom: 1.5pt; }
+.abox .main { flex: 1; font-size: 8.9pt; line-height: 1.42; }
+.abox .main b.h { display: block; font: 600 7.6pt "Segoe UI", Calibri, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #0f3b66; margin: 0 0 3pt; border-bottom: .5pt solid #c6d0da; padding-bottom: 2pt; }
+.abox .main p { text-indent: 0; margin-bottom: 4pt; }
+.hl { font-size: 8.2pt; }
+.hl li { margin-bottom: 1.5pt; }
+/* body columns */
+.cols { column-count: 2; column-gap: 6mm; column-fill: balance; }
+figure { margin: 6pt 0 8pt; text-align: center; break-inside: avoid; position: relative; }
+figure img { max-width: 100%; }
+figure.wide, table.wide, div.wide { column-span: all; }
+figure.wide { margin: 8pt 0 10pt; }
+figure.shots { display: flex; justify-content: center; gap: 8pt; flex-wrap: wrap; }
+figure.shots img { width: 21%; border: .6pt solid #c8c8c8; border-radius: 4px; }
+figure.shots figcaption { flex-basis: 100%; }
+figcaption { font: 7.9pt/1.38 "Segoe UI", Calibri, Arial, sans-serif; color: #2a2a2a; text-align: left; margin-top: 4pt; }
+figure.wide figcaption { padding: 0 12mm; }
+table { border-collapse: collapse; width: 100%; margin: 5pt 0 8pt; font: 7.7pt/1.33 "Segoe UI", Calibri, Arial, sans-serif; break-inside: avoid; text-align: left; }
+caption { caption-side: top; text-align: left; font-size: 7.9pt; color: #2a2a2a; padding-bottom: 3pt; position: relative; }
+th { border-top: .9pt solid #222; border-bottom: .6pt solid #222; font-weight: 600; padding: 2.5pt 4pt; text-align: left; }
+td { padding: 2pt 4pt; vertical-align: top; }
+tr:last-child td { border-bottom: .9pt solid #222; }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.eq { display: flex; align-items: center; margin: 4pt 0 5pt; break-inside: avoid; }
+.eq .f { flex: 1; text-align: center; font-style: italic; font-size: 9.2pt; }
+.eq .n { width: 24pt; text-align: right; }
+ol.refs { padding-left: 0; list-style: none; font-size: 7.8pt; line-height: 1.36; }
+ol.refs li { padding-left: 12pt; text-indent: -12pt; margin-bottom: 2.6pt; }
+.decl p { text-indent: 0; margin-bottom: 4pt; }
+.decl b { font-family: "Segoe UI", Calibri, sans-serif; font-size: 8.6pt; }
+</style>
+</head>
+<body>
+<!--BODY-->
+</body>
+</html>

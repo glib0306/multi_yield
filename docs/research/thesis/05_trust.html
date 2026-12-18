@@ -1,0 +1,101 @@
+<h1>A Chain of Trust without a Network</h1>
+
+<p>This chapter answers the first research question. It starts with the threat model, then describes the signed envelope and the checks applied to it, the keys and revocation lists, licences and the clock, credit vouchers and sealed questions, and finally backup, restore and rollback. The last section reports what a structured code review found in this design and how each finding was fixed.</p>
+
+<figure id="fig-exchange"><img src="figs/exchange.svg" style="width:100%"><figcaption>Offline exchange between the institute and the farmer's phone. Signed files flow to the phone and sealed files flow back. The transport is not trusted.</figcaption></figure>
+
+<h2 id="threat">Threat model</h2>
+
+<p>{fig:exchange} shows the exchange. The institute holds two private keys, one for signing and one for decrypting sealed questions, on a workstation that need not be connected to anything. Files travel to and from phones on USB sticks, SD cards and local shares, often through an extension officer's laptop. I assume an attacker who can read, copy, alter, replay, delay or drop any of these files and who can create files of their own. On a rooted phone the attacker can also change the system clock and edit the app's settings file. The attacker does not hold the institute's private keys, cannot extract keys from the phone's Android Keystore, and does not control the operating system's code. These last three assumptions are the usual limits of software-only protection; the SRS records the consequence for licence expiry explicitly (LIC-04).</p>
+
+<p>Within these assumptions, the goals are that no file the institute did not issue changes anything on the phone, that a file the institute did issue is accepted only once, only for its declared purpose and only while neither it nor its key is revoked, that a licence works only on the phone it was issued for and only while the clock is plausible, and that nothing a user does inside the app can roll the security state back. {tab:threats} maps each threat to its defence.</p>
+
+<table id="tab-threats">
+<caption>Threats to the offline exchange and the mechanisms that address them.</caption>
+<tr><th style="width:36%">Threat</th><th>Defence in HYF</th></tr>
+<tr><td>Forged content, licence, answer or key list</td><td>ECDSA P-256 signature over the exact payload bytes, checked against trusted keys only</td></tr>
+<tr><td>Payload altered in transit</td><td>Signature fails; a SHA-256 of the payload is also checked first for a clearer error</td></tr>
+<tr><td>Signed file relabelled as another type</td><td>Type repeated inside the signed payload and compared with the outer type</td></tr>
+<tr><td>Replay of an imported package</td><td>Package identifiers recorded; a second import is refused</td></tr>
+<tr><td>Use of a revoked key, package, licence or voucher</td><td>Signed revocation lists; lookups fail closed if the table cannot be read</td></tr>
+<tr><td>Malicious file names in a package (path traversal)</td><td>Strict path pattern, canonical-path containment check, 60 MB size cap</td></tr>
+<tr><td>Licence copied to another phone</td><td>Licence bound to a random installation ID</td></tr>
+<tr><td>Clock set back to extend a licence</td><td>Last seen and last trusted time, sealed with a Keystore HMAC</td></tr>
+<tr><td>Old backup restored to undo revocations or refund credit</td><td>Security tables kept from the current state; revocations merged</td></tr>
+<tr><td>Voucher redeemed twice</td><td>Unique serial in the credit ledger</td></tr>
+<tr><td>Question read in transit</td><td>ECIES encryption to the institute's public key</td></tr>
+<tr><td>Backup read from a lost SD card</td><td>AES-256-GCM with a PBKDF2-derived key</td></tr>
+<tr><td>Tampered APK offered as an update</td><td>SHA-256 in a signed manifest, then Android's own signature check</td></tr>
+<tr><td>Signing key compromised</td><td>Key rotation and key revocation by signed key lists</td></tr>
+</table>
+
+<h2 id="envelope">The signed envelope</h2>
+
+<p>Every file the institute sends is a small JSON object with five fields: a format tag (<code>hyf-signed-1</code>), the declared type, the payload as a JSON string, the SHA-256 of that string and an ECDSA signature over it. An optional sixth field, the key identifier <code>kid</code>, names the signing key as the first sixteen hexadecimal digits of SHA-256 over the key's SubjectPublicKeyInfo encoding. The payload is kept as a string, not as a nested object, so that the bytes that were signed are exactly the bytes that are verified. Re-serialising JSON can reorder fields or change number formatting, and a signature scheme that depended on canonical re-serialisation would be fragile.</p>
+
+<p>{fig:verify} shows the checks in the order the app applies them. If the envelope names a key that has been revoked, verification stops before any cryptography is done. Otherwise the app tries the named key, or every trusted key if none is named, and accepts the first valid signature. The type check that follows closes a gap I found during the code review. The outer type field is outside the signature, so in the first design a valid key-rotation package could be relabelled as, say, a map package and would then pass verification and be processed by the wrong importer. HyfSigner now copies the type into the signed payload of every package that has a package identifier, and the app rejects any such package whose inner and outer types differ. Old packages without an inner type are rejected too, which forces re-signing but removes the ambiguity entirely.</p>
+
+<figure id="fig-verify"><img src="figs/verify_pipeline.svg" style="width:100%"><figcaption>Checks applied to an incoming package, in order. Checks in red boxes reject; the two orange steps write to the database.</figcaption></figure>
+
+<p>The checks after the signature are specific to the package type. Data packages must not have been imported before and must not be on the package revocation list. Their schema version must not be newer than the app supports. Files embedded in a package are base64 strings with a declared SHA-256 and a relative path. Each path must match a strict pattern (letters, digits, dots, hyphens and underscores, at most five levels, no leading dot), must not contain "..", and must resolve, after canonicalisation, to a location inside the package's staging folder. The total size is capped at 60 MB. Files referenced by name inside the payload, such as the image of a base map, get the same checks. Only when all of this has passed does the app save a restore point and open a transaction. All changes are made inside that transaction, the package is recorded, and the transaction commits. If any step fails, the transaction rolls back and any content folder created for the package is deleted, so nothing remains of the failed import.</p>
+
+<p>Data packages that update institute content in place carry an external identifier and a revision number for each record. A record that the farmer has edited on the phone is never overwritten: if its local revision is equal to or newer than the incoming one, the incoming version goes into a conflicts table, and the user chooses to keep the local version or use the incoming one. This mirrors the "keep local, flag incoming" rule that local-first systems use for concurrent edits {cite:kleppmann2019}, simplified to two parties.</p>
+
+<h2>Keys, rotation and revocation</h2>
+
+<p>The phone holds only verification keys (SEC-02). One institution key is bundled in the APK. Further keys arrive in signed key-list packages, which can add keys and can revoke keys, packages, licences and vouchers. A key list is itself a package: it must be signed by a currently trusted key, must carry its type in the signed payload and is accepted only once. Two rules keep this mechanism from locking the farmer out. A key-list package that would leave no unrevoked key on the device is rejected. And if the revocation table cannot be read for any reason, every lookup answers "revoked", so a damaged database fails closed instead of open.</p>
+
+<p>Key identifiers serve two purposes. They let the app pick the right key directly instead of trying each one, and they let a revocation name a key without carrying the key itself. Sixteen hexadecimal digits are 64 bits, enough to make accidental collisions negligible for the handful of keys an institute will ever use. An attacker who could choose a key with a colliding identifier would still need a valid signature from that key, which the attacker cannot produce, so the identifier does not have to be collision resistant in the cryptographic sense.</p>
+
+<h2>Licences and the clock</h2>
+
+<p>Four features of the app (forecasts, the question service, product registration and purchase requests) need a licence. {fig:licence} shows how one is issued. On first run, the app creates a random sixteen-digit installation identifier and shows it as text and as a QR code. The farmer or an extension officer gives this identifier to the institute, where the Licence QR Generator signs a licence that names the identifier, the features, a validity period, a serial number and the issue date. A typical licence is 497 bytes, which fits in a version 17 QR code at error-correction level M (85 by 85 modules). The generator writes it as a 1-bit bitmap of about 40 KB.</p>
+
+<figure id="fig-licence"><img src="figs/licence.svg" style="width:100%"><figcaption>Issuing and importing an installation-bound licence. The licence can travel as an image or as a text file; both carry the same signed envelope.</figcaption></figure>
+
+<p>On the phone, the import code recognises an image by its magic bytes (BMP, PNG or JPEG), checks the dimensions before decoding so that a huge image cannot exhaust memory, and passes the pixels to the app's own QR decoder. The decoder is deliberately strict. It handles only clean, axis-aligned, computer-generated images, the kind the generator writes, and it verifies the Reed-Solomon error-correction codewords of every block against the data codewords. If they disagree, it rejects the image instead of correcting the errors. A camera-oriented decoder would correct up to the code's capacity, which is the right choice for scanning printed labels. Here, however, the image file is the original, so any disagreement means the file was altered or damaged, and repair would only hide that fact. The ECDSA signature would reject a forged licence anyway; the strict decoder adds a clear, early error message and removes a large body of image-processing code that would otherwise sit on the attack surface. Chapter 9 measures how this decoder behaves on corrupted input.</p>
+
+<p>After decoding, the licence goes through the ordinary envelope verification, then through licence-specific checks. Its installation identifier must match the phone's. Its serial must not be revoked or already imported, and its dates must parse with the end not before the start. If all checks pass, the licence is stored and its issue date becomes the new "trusted time" if it is later than the previous one.</p>
+
+<p>Expiry is the hard part of offline licensing, because the phone's clock is under the user's control. HYF records two times: the latest time the app has seen on the clock, and the latest trusted time from an institute document. A feature check fails if the current clock is more than a day earlier than either. Both times, together with the installation identifier, are sealed with an HMAC-SHA256 computed by a non-exportable key in the Android Keystore {cite:androidkeystore}. If someone edits the settings file to move the stored times back, the seal no longer matches and the app treats it as tampering. In both cases licensed features pause with an explanation and all data stays intact. Importing a current licence from the institute re-establishes trusted time and clears the tamper state. This scheme cannot stop a user who sets the clock back before the app ever sees the correct time, or who controls the operating system; it raises the cost of casual manipulation and makes it visible, which is what the requirement asks for.</p>
+
+<h2>Credit vouchers and sealed questions</h2>
+
+<p>Questions to human experts cost credit, with faster answers costing more. Credit arrives in signed vouchers bound to an installation identifier. Each voucher serial can enter the credit ledger only once, and a revoked voucher is refused. When the farmer sends a question, the app debits the ledger and writes a sealed file. Sealing uses ECIES {cite:secg2009}: the app generates an ephemeral P-256 key pair, performs ECDH with the institute's encryption public key, hashes the shared secret with SHA-256 to obtain an AES-256 key and encrypts the question, its photos and its context with AES-GCM {cite:dworkin2007} under a random 96-bit nonce. Only the holder of the institute's decryption key, which HyfSigner keeps, can open the file. The expert's reply returns as a signed answer that names the question's identifier, so the app can attach it to the right conversation.</p>
+
+<h2>Backup, restore and rollback</h2>
+
+<p>Backups contain the database, the settings and the farmer's photos in one ZIP archive, encrypted with AES-256-GCM. The key comes from the user's backup password through PBKDF2-HMAC-SHA256 {cite:moriarty2017} with 60,000 iterations and a random 16-byte salt. GCM authentication means a wrong password or a modified file is detected before anything is written. Restore points are plain copies of the database file, taken automatically before every package import and every restore; the eight most recent are kept.</p>
+
+<p>Restoring an old database naively would undo security decisions. A revocation imported last week would vanish, a licence imported yesterday would disappear, and credit spent on questions would come back. A user could also edit a backup by hand, since it is just an encrypted archive with a password the user knows, and insert keys or licences of their own. {fig:restore} shows how HYF prevents this. Before the database file is swapped, the app validates the incoming database (SQLite integrity check, a schema version between 1 and the current version, and the presence of the <code>fields</code> table), saves a pre-restore point and aborts if that fails, and stops any live sensor connection that might write during the swap. It then copies the current licences, trusted keys, credit ledger and audit log, swaps the file, re-inserts those rows and merges the current revocations with any in the restored file. Device-bound settings (the installation identifier and the sealed clock state) are never taken from the backup, and the clock state is resealed afterwards. Finally, the app deletes book, map and model folders that no database row refers to any more, which keeps a rollback of a map package from leaving its images behind.</p>
+
+<figure id="fig-restore"><img src="figs/restore.svg" style="width:100%"><figcaption>Database replacement during restore or rollback. Red steps can abort; orange steps preserve the security state across the swap.</figcaption></figure>
+
+<p>The effect is a clear separation. Farm data and imported content move back to the earlier state, which is what a user restoring a backup wants. Security state moves only forward, which is what the institute needs. {sec:exp-restore} reports the end-to-end test of this behaviour.</p>
+
+<h2>Verified updates</h2>
+
+<p>A new APK is distributed with a signed update manifest that names its version and its SHA-256. The farmer imports the manifest, then picks the APK file. The app hashes the file, compares the hash with the manifest and opens Android's package installer only if they match. Android then checks that the new APK is signed with the same certificate as the installed app. The two checks are complementary: the manifest proves that the institute approved this exact file, and the platform signature proves continuity of the app's identity.</p>
+
+<h2 id="review">Findings of the code review</h2>
+
+<p>After the trust layer was complete, a structured review of the code looked specifically for ways around it. {tab:review} lists the fixes that resulted. Two findings stand out. The relabelling attack described in {sec:envelope} needed a format change and re-signing of existing packages. The original restore procedure replaced the whole database, so it reinstated old security state and, because the sealed clock state came from the backup, it also triggered a false clock-tamper alarm after every restore. Both were fixed, and every fix was re-tested on the emulator with crafted inputs: relabelled and old-style packages were rejected, a licence imported after a backup survived the restore, and features remained licensed with no tamper flag after a restart.</p>
+
+<table id="tab-review">
+<caption>Fixes made after the code review of the trust layer.</caption>
+<tr><th style="width:18%">Area</th><th>Fix</th></tr>
+<tr><td>Restore</td><td>Licences, trusted keys, ledger and audit log kept from the current database; revocations merged</td></tr>
+<tr><td>Restore</td><td>Backup database validated before photos or settings are written; clock seal never restored, resealed afterwards</td></tr>
+<tr><td>Restore</td><td>Abort if the pre-restore snapshot fails; schema version 0 rejected; sensor links stopped before the swap</td></tr>
+<tr><td>Restore</td><td>Content folders no longer referenced by any row are deleted after restore or rollback</td></tr>
+<tr><td>Packages</td><td>Package type repeated inside the signed payload; relabelled and old-style packages rejected</td></tr>
+<tr><td>Packages</td><td>Key-list packages also check the package revocation list</td></tr>
+<tr><td>Packages</td><td>Content folder removed when a book, map or model import fails part-way; map frame saved only after commit</td></tr>
+<tr><td>Packages</td><td>File names referenced inside payloads get the same path checks as embedded files</td></tr>
+<tr><td>Licences</td><td>Licence images size-checked before decoding</td></tr>
+<tr><td>Robustness</td><td>Revocation lookup fails closed; restore points copied while holding the database connection</td></tr>
+<tr><td>Robustness</td><td>Sensor link uses a per-connection generation counter and closes its socket on stop; storage errors reported, not fatal</td></tr>
+<tr><td>Robustness</td><td>Background tasks report out-of-memory conditions instead of crashing</td></tr>
+</table>
+
+<p>The review is a reminder that a design can be correct in outline and still leak through its edges. The relabelling flaw was not in the cryptography but in which bytes the signature covered, and the restore flaw was not in the encryption but in what "restore" was allowed to mean. Both lessons carry over to any offline system that accepts authority from files.</p>
