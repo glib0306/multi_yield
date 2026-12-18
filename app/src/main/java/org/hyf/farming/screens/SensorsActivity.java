@@ -121,6 +121,8 @@ public class SensorsActivity extends BaseActivity {
         card.addView(linkValues);
         linkCounts = Ui.muted(this, link.connected() ? link.counts() : "");
         card.addView(linkCounts);
+        linkValues.setVisibility(View.GONE); // shown when the first line arrives
+        if (!link.connected()) linkCounts.setVisibility(View.GONE);
         EditText defId = Ui.input(this, "Sensor ID if the node does not send one", sensor);
         card.addView(defId);
         card.addView(Ui.buttonRow(this,
@@ -140,6 +142,7 @@ public class SensorsActivity extends BaseActivity {
 
             @Override public void onLine(String line, java.util.Map<String, Double> v, String id, boolean stored) {
                 if (linkValues == null) return;
+                linkCounts.setVisibility(View.VISIBLE);
                 if (v.isEmpty()) {
                     linkCounts.setText(link.counts() + "\nUnreadable line: " + line);
                     return;
@@ -154,6 +157,7 @@ public class SensorsActivity extends BaseActivity {
                 if (v.containsKey("rain")) sb.append("🌧️ ").append(Ui.fmt(v.get("rain"))).append(" mm  ");
                 if (v.containsKey("wind")) sb.append("💨 ").append(Ui.fmt(v.get("wind"))).append(" m/s");
                 linkValues.setText(sb.toString().trim());
+                linkValues.setVisibility(View.VISIBLE);
                 linkCounts.setText(link.counts() + (stored ? " · just stored" : ""));
             }
         });

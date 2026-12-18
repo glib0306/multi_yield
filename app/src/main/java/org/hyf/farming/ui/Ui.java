@@ -350,6 +350,13 @@ public final class Ui {
         for (View b : buttons) {
             LinearLayout.LayoutParams p = weight(1);
             p.setMargins(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
+            if (b instanceof TextView && buttons.length >= 3) {
+                // equal-width buttons: keep icon and label on one line
+                TextView t = (TextView) b;
+                t.setMaxLines(1);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setPadding(dp(c, 6), t.getPaddingTop(), dp(c, 6), t.getPaddingBottom());
+            }
             r.addView(b, p);
         }
         return r;
