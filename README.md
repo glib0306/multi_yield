@@ -56,6 +56,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 - minSdk 26 (Android 8.0), targetSdk 28, application ID `org.hyf.farming`.
+- Unit tests (39 JVM tests: QR, sensor parsing, CSV, geometry, backup crypto, FAO-56 radiation): `./gradlew testDebugUnitTest`.
+- Signed release APK: create a keystore once (`keytool -genkeypair -keystore release.jks -alias hyf -keyalg RSA -keysize 3072 -validity 10000`), copy `keystore.properties.example` to `keystore.properties` (git-ignored), fill it in, then run `./gradlew assembleRelease`. Keep the keystore safe: every later update must be signed with the same key. Without `keystore.properties` the release APK is built unsigned.
 - Create `local.properties` with `sdk.dir=...` if Android Studio has not done so.
 - Debug builds accept `adb shell am start -n org.hyf.farming/.screens.SplashActivity --es hyf.goto ForecastActivity --ei tab 1` to open a screen directly (used for documentation screenshots). Release builds ignore it.
 

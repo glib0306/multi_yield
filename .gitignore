@@ -27,3 +27,6 @@ issued_licenses.csv
 # License QR generator built into QR/ (bash tools/licenseqr/build.sh QR)
 QR/HyfLicenseQR/
 QR/*.zip
+
+# Release signing details
+keystore.properties
