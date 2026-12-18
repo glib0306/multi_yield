@@ -535,6 +535,7 @@
   </div>
   <h3>Restore points</h3>
   <p>Before every restore and every package import, the app automatically saves a <b>restore point</b> of the current database. The 8 most recent are kept. If something looks wrong after an import, roll back to the restore point listed under the package.</p>
+  <div class="note"><b>What is never rolled back</b>Licences, the institute's trusted keys, revocations, your credit balance and the activity log are kept as they are now when you restore a backup or roll back. Only your farm data and imported content go back to the earlier state.</div>
 
   <h2>11.4 Signed packages</h2>
   <div class="side">
@@ -654,7 +655,7 @@
     <tr><td><code>keys key packageId out [options]</code></td><td>A <code>.hyfkeys</code> key rotation / revocation package (13.4)</td></tr>
     <tr><td><code>verify public.b64 file</code> · <code>kid public.b64</code></td><td>Checks a file before distribution · prints a key ID</td></tr>
   </table>
-  <p>Every data package needs a unique <code>package_id</code>. The app refuses to import the same ID twice. Include <code>"schema_version": 2</code> and a <code>"publisher"</code> name. Items with an <code>ext_id</code> and <code>rev</code> are updated in place when a newer revision arrives.</p>
+  <p>Every data package needs a unique <code>package_id</code>. The app refuses to import the same ID twice. HyfSigner also writes the package type into the signed payload, and the app rejects any package whose type is not covered by the signature, so packages signed with an older HyfSigner must be signed again. Include <code>"schema_version": 2</code> and a <code>"publisher"</code> name. Items with an <code>ext_id</code> and <code>rev</code> are updated in place when a newer revision arrives.</p>
 
   <h2>13.4 Key rotation and revocation</h2>
 <pre>java tools/HyfSigner.java keys private.pk8.b64 KEYS-2027-01 keys.hyfkeys ^

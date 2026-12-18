@@ -33,7 +33,14 @@ public final class RestorePoints {
             File src = c.getDatabasePath(Db.NAME);
             String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_SSS", Locale.US));
             File dst = new File(dir(c), label.replaceAll("[^A-Za-z0-9_-]", "_") + "_" + ts + ".db");
-            copy(src, dst);
+            // hold the database connection while copying, so no other thread (e.g. a sensor link) commits mid-copy
+            android.database.sqlite.SQLiteDatabase w = Db.get(c).getWritableDatabase();
+            w.beginTransaction();
+            try {
+                copy(src, dst);
+            } finally {
+                w.endTransaction();
+            }
             prune(c);
             return dst.getAbsolutePath();
         } catch (Exception e) {

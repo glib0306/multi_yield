@@ -252,6 +252,7 @@ public class HyfSigner {
     }
 
     static String envelope(PrivateKey k, String type, String payload) throws Exception {
+        payload = withSignedType(type, payload);
         byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
         Signature s = Signature.getInstance("SHA256withECDSA");
         s.initSign(k);
@@ -260,6 +261,51 @@ public class HyfSigner {
         for (byte x : MessageDigest.getInstance("SHA-256").digest(bytes)) hex.append(String.format("%02x", x & 0xff));
         return "{\"format\":\"hyf-signed-1\",\"type\":" + q(type) + (kidOf == null ? "" : ",\"kid\":" + q(kidOf)) + ",\"payload\":" + q(payload)
                 + ",\"sha256\":" + q(hex.toString()) + ",\"sig\":" + q(b64(s.sign())) + "}";
+    }
+
+    /**
+     * Packages (payloads with a top-level "package_id") must carry their type inside the signed payload, because the
+     * envelope's "type" is not signed. Adds it when missing; rejects a payload whose own type disagrees.
+     */
+    static String withSignedType(String type, String payload) {
+        String t = payload.trim();
+        if (!t.startsWith("{") || topLevelValue(t, "package_id") == null) return payload;
+        String own = topLevelValue(t, "type");
+        if (own != null) {
+            if (!own.equals(q(type))) throw new IllegalArgumentException("payload \"type\" " + own + " does not match " + q(type));
+            return payload;
+        }
+        String rest = t.substring(1).trim();
+        return "{\"type\":" + q(type) + (rest.startsWith("}") ? "" : ",") + rest;
+    }
+
+    /** Raw JSON text of a top-level member's value (strings keep their quotes), or null. Depth- and string-aware. */
+    static String topLevelValue(String json, String key) {
+        int depth = 0;
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (c == '"') {
+                int end = i + 1;
+                while (end < json.length() && json.charAt(end) != '"') end += json.charAt(end) == '\\' ? 2 : 1;
+                String name = json.substring(i + 1, Math.min(end, json.length()));
+                int j = end + 1;
+                while (j < json.length() && Character.isWhitespace(json.charAt(j))) j++;
+                if (depth == 1 && j < json.length() && json.charAt(j) == ':' && name.equals(key)) {
+                    int v = j + 1;
+                    while (v < json.length() && Character.isWhitespace(json.charAt(v))) v++;
+                    int ve = v;
+                    if (ve < json.length() && json.charAt(ve) == '"') {
+                        ve++;
+                        while (ve < json.length() && json.charAt(ve) != '"') ve += json.charAt(ve) == '\\' ? 2 : 1;
+                        ve++;
+                    } else while (ve < json.length() && ",}".indexOf(json.charAt(ve)) < 0) ve++;
+                    return json.substring(v, Math.min(ve, json.length())).trim();
+                }
+                i = end;
+            } else if (c == '{' || c == '[') depth++;
+            else if (c == '}' || c == ']') depth--;
+        }
+        return null;
     }
 
     /** Opens a hyf-sealed-1 envelope (ECIES P-256 / SHA-256 / AES-256-GCM) produced by the mobile app. */

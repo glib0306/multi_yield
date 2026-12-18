@@ -136,7 +136,7 @@ public final class Crypto {
         try {
             return org.hyf.farming.data.Db.get(c).scalar("SELECT 1 FROM revocations WHERE kind=? AND value=?", kind, value) != null;
         } catch (Exception e) {
-            return false;
+            return true; // fail closed: if revocations cannot be read, do not trust the key, licence or voucher
         }
     }
 

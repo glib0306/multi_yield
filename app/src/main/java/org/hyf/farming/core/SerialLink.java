@@ -48,13 +48,17 @@ public final class SerialLink {
         void onLine(String line, Map<String, Double> values, String sensorId, boolean stored);
     }
 
+    /** Links that are open, so a database replacement can stop them first (see {@link #closeAll()}). */
+    private static final java.util.Set<SerialLink> OPEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     private final Context app;
-    private final Db db;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile Listener listener;
     private volatile boolean running;
+    /** Incremented on every connect and close; a reader thread only acts while its own generation is current. */
+    private volatile int generation;
     private Thread thread;
-    private BluetoothSocket btSocket;
+    private volatile BluetoothSocket btSocket;
     private UsbDeviceConnection usbConn;
     private UsbInterface usbIface;
     private String linkName = "";
@@ -63,7 +67,15 @@ public final class SerialLink {
 
     public SerialLink(Context c, Db db) {
         this.app = c.getApplicationContext();
-        this.db = db;
+    }
+
+    /** Stops every open link, e.g. before the database file is replaced by a restore or rollback. */
+    public static void closeAll() {
+        java.util.List<SerialLink> links;
+        synchronized (OPEN) {
+            links = new java.util.ArrayList<>(OPEN);
+        }
+        for (SerialLink l : links) l.close();
     }
 
     public void setListener(Listener l) { listener = l; }
@@ -142,7 +154,13 @@ public final class SerialLink {
         vals.entrySet().removeIf(e -> !plausible(e.getKey(), e.getValue()));
         boolean st = false;
         if (vals.isEmpty()) rejected++;
-        else st = store(id[0], vals);
+        else {
+            try {
+                st = store(id[0], vals);
+            } catch (RuntimeException e) { // database closed, replaced or full: keep the link alive, report it
+                status("Could not store reading: " + e.getMessage(), running);
+            }
+        }
         final boolean fst = st;
         Listener l = listener;
         String sid = id[0];
@@ -150,6 +168,7 @@ public final class SerialLink {
     }
 
     private synchronized boolean store(String sensorId, Map<String, Double> v) {
+        Db db = Db.get(app); // fresh handle each time: a restore or rollback may have replaced the database
         long now = System.currentTimeMillis();
         Long last = lastStored.get(sensorId);
         if (last != null && now - last < STORE_EVERY_MS) return false;
@@ -190,34 +209,43 @@ public final class SerialLink {
     @SuppressLint("MissingPermission")
     public void connectBluetooth(BluetoothDevice dev, String defaultId) {
         close();
+        final int gen = ++generation;
         running = true;
+        register();
         linkName = "Bluetooth " + label(dev);
         status("Connecting to " + linkName + "…", false);
         thread = new Thread(() -> {
+            BluetoothSocket s = null;
             try {
                 BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
                 if (a != null) a.cancelDiscovery();
-                BluetoothSocket s = dev.createRfcommSocketToServiceRecord(SPP);
+                s = dev.createRfcommSocketToServiceRecord(SPP);
                 btSocket = s;
+                if (gen != generation) return; // closed while creating the socket
                 s.connect();
+                if (gen != generation) return;
                 status("Connected · " + linkName, true);
-                readLines(s.getInputStream(), defaultId);
-                if (running) status("Device closed the link.", false);
+                readLines(s.getInputStream(), defaultId, gen);
+                if (gen == generation) status("Device closed the link.", false);
             } catch (IOException e) {
-                if (running) status("Bluetooth link failed: " + e.getMessage() + ". Is the node switched on and paired, and does it offer the Serial Port Profile?", false);
+                if (gen == generation) status("Bluetooth link failed: " + e.getMessage() + ". Is the node switched on and paired, and does it offer the Serial Port Profile?", false);
             } catch (SecurityException e) {
-                status("Bluetooth permission was refused.", false);
+                if (gen == generation) status("Bluetooth permission was refused.", false);
             } finally {
-                running = false;
+                if (s != null) try {
+                    s.close();
+                } catch (IOException ignored) {
+                }
+                if (gen == generation) running = false;
             }
         }, "hyf-bt");
         thread.start();
     }
 
-    private void readLines(InputStream in, String defaultId) throws IOException {
+    private void readLines(InputStream in, String defaultId, int gen) throws IOException {
         BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.US_ASCII));
         String line;
-        while (running && (line = r.readLine()) != null) {
+        while (gen == generation && (line = r.readLine()) != null) {
             if (line.length() > 512) line = line.substring(0, 512);
             handle(line, defaultId);
         }
@@ -287,14 +315,16 @@ public final class SerialLink {
         usbConn = conn;
         usbIface = data;
         UsbEndpoint in = bulkIn(data);
+        final int gen = ++generation;
         running = true;
+        register();
         linkName = "USB " + label(dev);
         status("Connected · " + linkName + " · " + baud + " baud", true);
         thread = new Thread(() -> {
             byte[] buf = new byte[Math.max(64, in.getMaxPacketSize())];
             StringBuilder sb = new StringBuilder();
             try {
-                while (running) {
+                while (gen == generation) {
                     int n = conn.bulkTransfer(in, buf, buf.length, 500);
                     if (n < 0) continue; // timeout
                     for (int i = 0; i < n; i++) {
@@ -306,7 +336,7 @@ public final class SerialLink {
                     }
                 }
             } finally {
-                running = false;
+                if (gen == generation) running = false;
             }
         }, "hyf-usb");
         thread.start();
@@ -314,9 +344,19 @@ public final class SerialLink {
 
     // ------------------------------------------------------------------ close
 
+    private void register() {
+        synchronized (OPEN) {
+            OPEN.add(this);
+        }
+    }
+
     public void close() {
         boolean was = running;
+        generation++; // the current reader thread stops at its next check
         running = false;
+        synchronized (OPEN) {
+            OPEN.remove(this);
+        }
         try {
             if (btSocket != null) btSocket.close();
         } catch (IOException ignored) {
@@ -345,6 +385,6 @@ public final class SerialLink {
 
     /** Latest stored reading row for status display (may be null). */
     public Row latest(String sensorId) {
-        return db.row("SELECT * FROM readings WHERE sensor_id=? ORDER BY ts DESC, id DESC LIMIT 1", sensorId);
+        return Db.get(app).row("SELECT * FROM readings WHERE sensor_id=? ORDER BY ts DESC, id DESC LIMIT 1", sensorId);
     }
 }

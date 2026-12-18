@@ -75,6 +75,8 @@ public final class Work {
                 result = task.run(p);
             } catch (Exception e) {
                 err = e;
+            } catch (OutOfMemoryError oom) { // very large file: report instead of crashing the app
+                err = new Exception("Not enough memory to process this file. Use a smaller file or free up memory and try again.");
             }
             final T r = result;
             final Exception e = err;

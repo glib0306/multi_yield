@@ -47,6 +47,12 @@ public final class Packages {
         if (isImage(data)) {
             // LIC-02: a license (or any signed package that fits) delivered as a QR image file
             msg(pr, "Reading QR code…");
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            if (o.outWidth <= 0 || o.outHeight <= 0) throw new Exception("The image could not be read.");
+            if ((long) o.outWidth * o.outHeight > 16_000_000L)
+                throw new Exception("The image is too large (" + o.outWidth + " × " + o.outHeight + "). Use the original license QR file.");
             android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length);
             if (bmp == null) throw new Exception("The image could not be read.");
             try {
@@ -77,6 +83,26 @@ public final class Packages {
             default:
                 throw new Exception("Unsupported package type: " + v.type);
         }
+    }
+
+    /**
+     * The envelope's "type" is outside the signature, so packages with a package_id must repeat it inside the
+     * signed payload; otherwise a package could be relabelled (e.g. a key rotation recorded as a map package).
+     */
+    private static void requireSignedType(Crypto.Verified v) throws Exception {
+        if (!v.type.equals(v.payload.optString("type", null)))
+            throw new Exception("The package type is not covered by the signature (payload type \""
+                    + v.payload.optString("type", "missing") + "\", envelope type \"" + v.type + "\"). It was rejected.");
+    }
+
+    /** A file named inside a package payload, resolved under dir with the same path rules as embedded files. */
+    private static File contained(File dir, String name) throws Exception {
+        if (!SAFE_PATH.matcher(name).matches() || name.contains(".."))
+            throw new Exception("Unsafe file path in package: " + name);
+        File f = new File(dir, name);
+        if (!f.getCanonicalPath().startsWith(dir.getCanonicalPath() + File.separator))
+            throw new Exception("Unsafe file path in package: " + name);
+        return f;
     }
 
     /** BMP, PNG or JPEG file signature. */
@@ -112,11 +138,14 @@ public final class Packages {
     // ------------------------------------------------------------------ SEC-02 key rotation and revocation
 
     private static String keys(Context c, Crypto.Verified v) throws Exception {
+        requireSignedType(v);
         JSONObject p = v.payload;
         String id = p.getString("package_id");
         Db db = Db.get(c);
         if (db.scalar("SELECT 1 FROM packages WHERE id=?", id) != null)
             throw new Exception("Package " + id + " has already been imported.");
+        if (db.scalar("SELECT 1 FROM revocations WHERE kind='package' AND value=?", id) != null)
+            throw new Exception("Package " + id + " has been revoked by the institution.");
         String reason = p.optString("reason", "");
         String now = Dates.now();
         SQLiteDatabase w = db.getWritableDatabase();
@@ -241,6 +270,7 @@ public final class Packages {
     // ------------------------------------------------------------------ data packages
 
     private static String apply(Context c, Crypto.Verified v, Work.Progress pr) throws Exception {
+        requireSignedType(v);
         String type = v.type;
         JSONObject p = v.payload;
         String id = p.getString("package_id");
@@ -270,7 +300,9 @@ public final class Packages {
 
         msg(pr, "Applying changes…");
         Result res = new Result();
-        File finalDir = null;
+        // content folder is known before any file is moved, so a failure part-way through can remove it
+        File finalDir = "book".equals(type) ? contentDir(c, "books", id) : "map".equals(type) ? contentDir(c, "maps", id)
+                : "ai".equals(type) ? contentDir(c, "models", id) : null;
         SQLiteDatabase w = db.getWritableDatabase();
         w.beginTransaction();
         try {
@@ -279,9 +311,9 @@ public final class Packages {
                 case "forecast": forecast(w, p, publisher, res); break;
                 case "catalog": catalog(w, p, id, publisher, res); break;
                 case "notice": notice(w, p, publisher, res); break;
-                case "book": finalDir = books(c, w, p, id, publisher, staged, res); break;
-                case "map": finalDir = map(c, w, p, id, publisher, staged, res); break;
-                case "ai": finalDir = ai(c, w, p, id, publisher, staged, res); break;
+                case "book": books(c, w, p, id, publisher, staged, res); break;
+                case "map": map(c, w, p, id, publisher, staged, res); break;
+                case "ai": ai(c, w, p, id, publisher, staged, res); break;
                 case "update": update(w, p, id, res); break;
             }
             record(w, id, type, publisher, schema, res.summary(type), snap);
@@ -293,6 +325,7 @@ public final class Packages {
             w.endTransaction();
             deleteTree(staged);
         }
+        if (res.frame != null) Geo.setFrame(c, res.frame); // preferences change only after the database commit
         if ("map".equals(type)) Geo.reproject(c);
         db.audit("package.import", type + " " + id + " (" + res.summary(type) + ", signed by " + v.kid + ")");
         String out = "Package " + id + " from " + publisher + " imported: " + res.summary(type) + ".";
@@ -306,6 +339,7 @@ public final class Packages {
     private static final class Result {
         int inserted, updated, conflicts, skipped;
         String note;
+        Geo.Frame frame; // map packages: new georeferenced frame, saved after commit
 
         String summary(String type) {
             StringBuilder b = new StringBuilder();
@@ -517,7 +551,7 @@ public final class Packages {
             JSONObject o = pubs.getJSONObject(i);
             String file = o.optString("file", "");
             if (!file.isEmpty()) {
-                File f = new File(dir, file);
+                File f = contained(dir, file);
                 if (!f.exists()) throw new Exception("Publication file " + file + " is listed but not included.");
                 o.put("_path", f.getAbsolutePath());
             }
@@ -582,7 +616,7 @@ public final class Packages {
             cv.put("imported", Dates.now());
             if ("image".equals(kind)) {
                 String file = base.getString("file");
-                if (!new File(dir, file).exists()) throw new Exception("Base map image " + file + " is missing from the package.");
+                if (!contained(dir, file).exists()) throw new Exception("Base map image " + file + " is missing from the package.");
                 Geo.Frame b = new Geo.Frame(base.getDouble("north"), base.getDouble("south"), base.getDouble("east"), base.getDouble("west"));
                 if (!b.valid()) throw new Exception("Base map bounds are invalid.");
                 cv.put("north", b.north);
@@ -621,7 +655,7 @@ public final class Packages {
                 frame = new Geo.Frame(n, s, e, wv);
             } else throw new Exception("Unknown base map kind: " + kind);
             w.insertWithOnConflict("map_layers", null, cv, SQLiteDatabase.CONFLICT_REPLACE);
-            Geo.setFrame(c, frame);
+            res.frame = frame;
             res.inserted++;
         }
         JSONObject gj = p.optJSONObject("geojson");
@@ -631,7 +665,7 @@ public final class Packages {
                 List<double[]> all = new ArrayList<>();
                 for (Geo.Feature f : fs) all.addAll(f.ring);
                 frame = Geo.around(all, 0.15);
-                Geo.setFrame(c, frame);
+                res.frame = frame;
             }
             for (Geo.Feature f : fs) {
                 switch (upsertField(w, f, frame, "package " + id, false)) {
@@ -697,7 +731,7 @@ public final class Packages {
         if (m != null) {
             ContentValues cv = new ContentValues();
             String file = m.optString("file", "");
-            File f = file.isEmpty() ? null : new File(dir, file);
+            File f = file.isEmpty() ? null : contained(dir, file);
             if (f != null && !f.exists()) throw new Exception("Model file " + file + " is missing from the package.");
             cv.put("id", m.getString("id"));
             cv.put("name", m.optString("name", m.getString("id")));

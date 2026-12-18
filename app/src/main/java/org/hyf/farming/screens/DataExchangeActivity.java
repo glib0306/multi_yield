@@ -11,6 +11,9 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import org.hyf.farming.core.Crypto;
+import org.hyf.farming.core.Geo;
+import org.hyf.farming.core.SecureStore;
+import org.hyf.farming.core.SerialLink;
 import org.hyf.farming.core.Csv;
 import org.hyf.farming.core.Dates;
 import org.hyf.farming.core.Packages;
@@ -459,7 +462,8 @@ public class DataExchangeActivity extends BaseActivity {
         }));
 
         LinearLayout r = Ui.section(c, "♻️", "Restore from backup", null, null);
-        r.addView(Ui.body(this, "Replaces all current data with the backup contents. The installation ID of this device is kept."));
+        r.addView(Ui.body(this, "Replaces your data with the backup contents. This device's installation ID, licences, trusted keys, "
+                + "revocations and credit balance are kept as they are now."));
         r.addView(Ui.button(this, "📂 Choose backup file…", Ui.ORANGE, v -> Docs.open(this, (data, name) -> {
             LinearLayout f = Ui.form(this);
             EditText pw = Ui.password(this, "Backup password");
@@ -478,7 +482,7 @@ public class DataExchangeActivity extends BaseActivity {
         else {
             for (File f : pts)
                 rp.addView(Ui.listRow(this, "💾", f.getName(), Ui.fmt(f.length() / 1024.0) + " KB", "Restore", v ->
-                        Ui.dialog(this, "Roll back to " + f.getName() + "?").setMessage("All changes made after this point will be lost.")
+                        Ui.dialog(this, "Roll back to " + f.getName() + "?").setMessage("All changes made after this point will be lost. Licences, trusted keys, revocations and your credit balance are kept as they are now.")
                                 .setPositiveButton("Roll back", (d, w) -> {
                                     try {
                                         replaceDatabase(Crypto.readAll(new FileInputStream(f)));
@@ -531,6 +535,17 @@ public class DataExchangeActivity extends BaseActivity {
                 "The password is wrong or the file is damaged (" + e.getMessage() + ")."+"\n\nYour current data was not changed."));
     }
 
+    /**
+     * Security state that never comes from a backup or a restore point: licences, trusted keys, the credit ledger and
+     * the audit log are kept from the current database, revocations are merged. A backup is protected only by the
+     * user's own password, so its database must not be able to add keys or licences, undo revocations or spending.
+     */
+    private static final String[] KEEP_TABLES = {"licenses", "trusted_keys", "ledger", "audit"};
+    private static final String MERGE_TABLE = "revocations";
+    /** Settings that belong to this device and its clock seal, never restored. */
+    private static final java.util.Set<String> DEVICE_PREFS = new java.util.HashSet<>(Arrays.asList(
+            "installation_id", "last_seen_ms", "trusted_ms", "clock_mac", "clock_rollback", "clock_tamper"));
+
     private void restorePlain(byte[] plain) {
         try {
             byte[] dbBytes = null, prefs = null;
@@ -546,41 +561,52 @@ public class DataExchangeActivity extends BaseActivity {
                     while ((r = zin.read(b)) > 0) o.write(b, 0, r);
                     if (n.equals("hyf.db")) dbBytes = o.toByteArray();
                     else if (n.equals("prefs.json")) prefs = o.toByteArray();
-                    else if (n.startsWith("photos/") && n.indexOf('/', 7) < 0) photos.add(new Object[]{n.substring(7), o.toByteArray()});
+                    else if (n.startsWith("photos/") && n.indexOf('/', 7) < 0 && n.length() > 7) photos.add(new Object[]{n.substring(7), o.toByteArray()});
                 }
             }
             if (dbBytes == null) throw new Exception("Backup does not contain a database.");
+            JSONObject prefsJson = prefs == null ? null : new JSONObject(new String(prefs, StandardCharsets.UTF_8));
+            // 1. check everything before changing anything
+            File checked = validateDatabase(dbBytes);
+            // 2. swap the database (keeps security tables, takes a restore point first)
+            swapDatabase(checked);
+            // 3. only now photos and settings
             for (Object[] p : photos) try (FileOutputStream out = new FileOutputStream(new File(Photos.dir(this), (String) p[0]))) {
                 out.write((byte[]) p[1]);
             }
-            if (prefs != null) {
-                JSONObject o = new JSONObject(new String(prefs, StandardCharsets.UTF_8));
-                String keepId = Prefs.installationId(this);
+            if (prefsJson != null) {
                 SharedPreferences.Editor ed = Prefs.sp(this).edit();
-                for (Iterator<String> it = o.keys(); it.hasNext(); ) {
+                for (Iterator<String> it = prefsJson.keys(); it.hasNext(); ) {
                     String k = it.next();
-                    if (k.equals("installation_id") || k.equals("last_seen_ms") || k.equals("clock_rollback")) continue;
-                    JSONObject v = o.getJSONObject(k);
-                    String t = v.getString("t"), s = v.getString("v");
+                    if (DEVICE_PREFS.contains(k)) continue;
+                    JSONObject v = prefsJson.getJSONObject(k);
+                    String t = v.getString("t"), sv = v.getString("v");
                     switch (t) {
-                        case "i": ed.putInt(k, Integer.parseInt(s)); break;
-                        case "l": ed.putLong(k, Long.parseLong(s)); break;
-                        case "f": ed.putFloat(k, Float.parseFloat(s)); break;
-                        case "b": ed.putBoolean(k, Boolean.parseBoolean(s)); break;
-                        default: ed.putString(k, s);
+                        case "i": ed.putInt(k, Integer.parseInt(sv)); break;
+                        case "l": ed.putLong(k, Long.parseLong(sv)); break;
+                        case "f": ed.putFloat(k, Float.parseFloat(sv)); break;
+                        case "b": ed.putBoolean(k, Boolean.parseBoolean(sv)); break;
+                        default: ed.putString(k, sv);
                     }
                 }
-                ed.putString("installation_id", keepId);
                 ed.commit();
             }
-            replaceDatabase(dbBytes);
+            Geo.reproject(this);
+            restarted("Restore complete.");
         } catch (Exception e) {
             Ui.info(this, "Restore failed", String.valueOf(e.getMessage()) + "\n\nYour current data was not changed.");
         }
     }
 
-    /** Validates a database image, then swaps it in and restarts the app (atomic file replace). */
+    /** Rollback to a restore point (same protections as a backup restore). */
     private void replaceDatabase(byte[] dbBytes) throws Exception {
+        swapDatabase(validateDatabase(dbBytes));
+        Geo.reproject(this);
+        restarted("Rollback complete.");
+    }
+
+    /** Writes the image to a temporary file and checks it is a healthy HYF database this app can open. */
+    private File validateDatabase(byte[] dbBytes) throws Exception {
         File tmp = new File(getCacheDir(), "restore_check.db");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             out.write(dbBytes);
@@ -592,15 +618,47 @@ public class DataExchangeActivity extends BaseActivity {
             }
             if (!"ok".equalsIgnoreCase(ok)) throw new Exception("Database integrity check failed: " + ok);
             if (check.getVersion() > Db.VERSION) throw new Exception("Backup is from a newer app version.");
+            if (check.getVersion() < 1) throw new Exception("Not an HYF database (no schema version).");
             try (android.database.Cursor cur = check.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name='fields'", null)) {
                 if (!cur.moveToFirst()) throw new Exception("Not an HYF database.");
             }
+        } catch (Exception e) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            throw e;
         }
-        snapshot("pre_restore");
+        return tmp;
+    }
+
+    private static List<ContentValues> dumpTable(SQLiteDatabase d, String table) {
+        List<ContentValues> out = new ArrayList<>();
+        try (android.database.Cursor cur = d.rawQuery("SELECT * FROM " + table, null)) {
+            while (cur.moveToNext()) {
+                ContentValues cv = new ContentValues();
+                android.database.DatabaseUtils.cursorRowToContentValues(cur, cv);
+                out.add(cv);
+            }
+        }
+        return out;
+    }
+
+    /** Replaces the database file with a validated image, carrying over the security tables. */
+    private void swapDatabase(File checked) throws Exception {
+        if (snapshot("pre_restore") == null) {
+            //noinspection ResultOfMethodCallIgnored
+            checked.delete();
+            throw new Exception("Could not save a restore point of the current data, so nothing was replaced.");
+        }
+        SerialLink.closeAll(); // no sensor thread may write while the file is swapped
+        SQLiteDatabase cur = db.getWritableDatabase();
+        Map<String, List<ContentValues>> keep = new java.util.HashMap<>();
+        for (String t : KEEP_TABLES) keep.put(t, dumpTable(cur, t));
+        keep.put(MERGE_TABLE, dumpTable(cur, MERGE_TABLE));
+
         Db.closeInstance();
         File target = getDatabasePath(Db.NAME);
         File staged = new File(target.getParentFile(), "hyf_restore.tmp");
-        copy(tmp, staged);
+        copy(checked, staged);
         //noinspection ResultOfMethodCallIgnored
         new File(target.getPath() + "-journal").delete();
         if (!staged.renameTo(target)) {
@@ -609,9 +667,27 @@ public class DataExchangeActivity extends BaseActivity {
             staged.delete();
         }
         //noinspection ResultOfMethodCallIgnored
-        tmp.delete();
-        Db.get(this).audit("restore", "database replaced");
-        Ui.toast(this, "Restore complete. Restarting…");
+        checked.delete();
+
+        db = Db.get(this); // opens the restored file and runs any schema migrations
+        SQLiteDatabase w = db.getWritableDatabase();
+        w.beginTransaction();
+        try {
+            for (String t : KEEP_TABLES) {
+                w.delete(t, null, null);
+                for (ContentValues cv : keep.get(t)) w.insertOrThrow(t, null, cv);
+            }
+            for (ContentValues cv : keep.get(MERGE_TABLE)) w.insertWithOnConflict(MERGE_TABLE, null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+            w.setTransactionSuccessful();
+        } finally {
+            w.endTransaction();
+        }
+        SecureStore.sealClock(this); // the clock seal belongs to this device, not to the backup
+        db.audit("restore", "database replaced; licences, keys, ledger and revocations kept");
+    }
+
+    private void restarted(String msg) {
+        Ui.toast(this, msg + " Restarting…");
         Intent i = new Intent(this, HomeActivity.class);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(i);
@@ -666,7 +742,7 @@ public class DataExchangeActivity extends BaseActivity {
                     r.s("publisher") + " · " + r.s("imported") + " · " + r.s("summary"), canRollback ? "Roll back" : null,
                     canRollback ? v -> Ui.dialog(this, "Roll back package " + r.s("id") + "?")
                             .setMessage("The database returns to the state just before this package was imported (" + r.s("imported")
-                                    + "). Everything changed after that, including your own records, is undone. A restore point of the current state is kept.")
+                                    + "). Everything changed after that, including your own records, is undone. A restore point of the current state is kept. Licences, trusted keys, revocations and your credit balance are kept as they are now.")
                             .setPositiveButton("Roll back", (d, w) -> {
                                 try {
                                     db.audit("package.rollback", r.s("id"));
