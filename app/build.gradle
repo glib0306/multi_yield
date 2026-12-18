@@ -24,6 +24,10 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
     lintOptions {
         abortOnError false
         checkReleaseBuilds false
@@ -32,5 +36,7 @@ android {
 
 // No third-party dependencies: the app uses only the Android framework and SQLite,
 // so it builds entirely from the local SDK and Gradle cache (OFF-02).
+// JUnit is used by the local unit tests only and is not packaged into the APK.
 dependencies {
+    testImplementation 'junit:junit:4.12'
 }
