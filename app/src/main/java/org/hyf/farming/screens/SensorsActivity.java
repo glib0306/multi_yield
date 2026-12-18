@@ -126,7 +126,7 @@ public class SensorsActivity extends BaseActivity {
         card.addView(Ui.buttonRow(this,
                 Ui.button(this, "🔵 Bluetooth", Ui.pal.primary, v -> pickBluetooth(defId.getText().toString().trim())),
                 Ui.button(this, "🖇️ USB-OTG", Ui.pal.primary, v -> pickUsb(defId.getText().toString().trim())),
-                Ui.outline(this, "Disconnect", v -> link.close())));
+                Ui.outline(this, "Stop", v -> link.close())));
         card.addView(Ui.muted(this, "The node sends one text line per reading, e.g. ID=S-01,T=24.5,H=61,SM=32,PH=6.4,EC=1.2,L=18000,CO2=420,RAIN=0,WIND=2.1. "
                 + "Bluetooth: pair the node in Android settings first (Serial Port Profile, e.g. HC-05/HC-06 or ESP32 BluetoothSerial). "
                 + "USB: CDC-ACM devices (Arduino Uno/Leonardo/Micro, ESP32-S2/S3 native USB, Raspberry Pi Pico); CH340 and CP210x adapters are not supported. "

@@ -12,6 +12,7 @@ import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.MediaStore;
+import android.widget.TextView;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -85,8 +86,9 @@ public final class Photos {
         android.widget.TextView info = Ui.muted(a, "");
         Runnable describe = () -> info.setText(cur[0].getWidth() + " × " + cur[0].getHeight() + " px · drag a box, then tap Crop. Nothing is saved until you tap Use photo.");
         describe.run();
+        TextView rotate, crop, reset;
         box.addView(Ui.buttonRow(a,
-                Ui.outline(a, "↻ Rotate", v -> {
+                rotate = Ui.outline(a, "↻ Rotate", v -> {
                     Matrix m = new Matrix();
                     m.postRotate(90);
                     cur[0] = Bitmap.createBitmap(cur[0], 0, 0, cur[0].getWidth(), cur[0].getHeight(), m, true);
@@ -94,7 +96,7 @@ public final class Photos {
                     view.setBitmap(cur[0]);
                     describe.run();
                 }),
-                Ui.outline(a, "✂️ Crop", v -> {
+                crop = Ui.outline(a, "✂️ Crop", v -> {
                     if (!view.hasSelection()) {
                         Ui.toast(a, "Drag a box over the part to keep first.");
                         return;
@@ -109,12 +111,16 @@ public final class Photos {
                     view.setBitmap(cur[0]);
                     describe.run();
                 }),
-                Ui.outline(a, "Reset", v -> {
+                reset = Ui.outline(a, "Reset", v -> {
                     cur[0] = original;
                     changed[0] = false;
                     view.setBitmap(original);
                     describe.run();
                 })));
+        for (TextView t : new TextView[]{rotate, crop, reset}) {
+            t.setSingleLine(true);
+            t.setPadding(Ui.dp(a, 6), t.getPaddingTop(), Ui.dp(a, 6), t.getPaddingBottom());
+        }
         box.addView(info);
         Ui.dialog(a, "📷 Check photo").setView(box)
                 .setPositiveButton("Use photo", (d, w) -> {

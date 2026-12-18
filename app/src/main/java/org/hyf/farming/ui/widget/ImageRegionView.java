@@ -96,6 +96,8 @@ public class ImageRegionView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (bmp == null) return false;
+        // a drag that starts on the letterbox bars (outside the picture) scrolls the page instead of selecting
+        if (e.getAction() == MotionEvent.ACTION_DOWN && !dst.contains(e.getX(), e.getY())) return false;
         float x = Math.max(dst.left, Math.min(dst.right, e.getX()));
         float y = Math.max(dst.top, Math.min(dst.bottom, e.getY()));
         switch (e.getAction()) {
