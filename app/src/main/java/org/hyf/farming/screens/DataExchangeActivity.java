@@ -683,7 +683,9 @@ public class DataExchangeActivity extends BaseActivity {
             w.endTransaction();
         }
         SecureStore.sealClock(this); // the clock seal belongs to this device, not to the backup
-        db.audit("restore", "database replaced; licences, keys, ledger and revocations kept");
+        int pruned = Packages.pruneContent(this); // files of packages that are no longer in the database
+        db.audit("restore", "database replaced; licences, keys, ledger and revocations kept; "
+                + pruned + " unused content folder(s) removed");
     }
 
     private void restarted(String msg) {

@@ -259,6 +259,39 @@ public final class Packages {
         return new File(new File(c.getFilesDir(), kind), id.replaceAll("[^A-Za-z0-9_-]", "_"));
     }
 
+    /**
+     * After a restore or rollback: deletes content folders (books, maps, models) that no database row points into any
+     * more. A folder is kept while publications.file, map_layers.dir or models.file references a path inside it, which
+     * also protects base maps the user imported by hand. Returns the number of folders removed.
+     */
+    public static int pruneContent(Context c) {
+        Db db = Db.get(c);
+        List<String> refs = new ArrayList<>();
+        for (String q : new String[]{"SELECT file FROM publications WHERE file IS NOT NULL AND file!=''",
+                "SELECT dir FROM map_layers WHERE dir IS NOT NULL AND dir!=''",
+                "SELECT file FROM models WHERE file IS NOT NULL AND file!=''"})
+            for (org.hyf.farming.data.Row r : db.rows(q)) refs.add(r.values().iterator().next());
+        int removed = 0;
+        for (String kind : new String[]{"books", "maps", "models"}) {
+            File[] dirs = new File(c.getFilesDir(), kind).listFiles();
+            if (dirs == null) continue;
+            for (File d : dirs) {
+                String prefix = d.getAbsolutePath();
+                boolean used = false;
+                for (String ref : refs)
+                    if (ref.equals(prefix) || ref.startsWith(prefix + File.separator)) {
+                        used = true;
+                        break;
+                    }
+                if (!used) {
+                    deleteTree(d);
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
     public static void deleteTree(File f) {
         if (f == null || !f.exists()) return;
         File[] k = f.listFiles();
