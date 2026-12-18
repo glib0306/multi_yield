@@ -38,8 +38,9 @@ app/                    Android app (Java)
     ui/                 UI helpers, widgets (carousel, charts, map, region selector)
 tools/
   HyfSigner.java        institute signing tool (licences, packages, keys, vouchers, updates)
-  licenseqr/            Windows licence QR generator (Swing GUI + exe launcher)
+  licenseqr/            Windows licence QR generator source (Swing GUI + exe launcher)
   dev-keys/             public development keys only (private keys are not in the repo)
+QR/                     built licence QR generator (HyfLicenseQR.exe), see QR/README.md
 docs/userguide/         HTML source of the user guide and its screenshots
 userguide.pdf           the user guide
 ```
@@ -89,10 +90,12 @@ It also supports `sign`, `answer`, `open`, `voucher`, `update` and `kid`. Signin
 Signs a licence for one installation and saves it as a 1-bit QR image (`.bmp`, ~40 KB) plus a `.hyflicense` file, and logs it in `issued_licenses.csv`. Before saving, it reads the QR code back from the image and verifies the signature. Farmers import either file under *My Account › License › Import license*.
 
 ```bash
-bash tools/licenseqr/build.sh      # Git Bash; needs JDK 11+ and Windows' built-in .NET csc.exe
-# -> tools/licenseqr/dist/HyfLicenseQR/HyfLicenseQR.exe  (+ app/ and a bundled Java runtime)
-# -> tools/licenseqr/dist/HyfLicenseQR.zip
+bash tools/licenseqr/build.sh QR   # Git Bash; needs JDK 11+ and Windows' built-in .NET csc.exe
+# -> QR/HyfLicenseQR/HyfLicenseQR.exe  (+ app/ and a bundled Java runtime)
+# -> QR/HyfLicenseQR.zip
 ```
+
+Without an argument the build goes to `tools/licenseqr/dist/`. The built files are not in Git (about 160 MB).
 
 The tool reuses the app's `core/Qr.java` (the Android-only part is stripped at build time). Batch mode:
 `runtime\bin\java -jar app\HyfLicenseQR.jar --cli <private> <public|-> <id> <ents> <from> <until> <serial> <outDir>`.
